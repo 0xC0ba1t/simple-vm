@@ -1,0 +1,6 @@
+[package]
+name = "svm-bytecode"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
