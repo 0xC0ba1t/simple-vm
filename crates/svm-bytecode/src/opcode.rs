@@ -85,4 +85,35 @@ define_ops! {
     /// always traps
     Unreachable "unreachable" None;
 
+    // ---- moves & constants ----
+    /// ra = rb
+    Move "move" RR;
+    /// ra = constants[bx]
+    LoadK "loadk" RK;
+    /// ra = sbx (integer)
+    LoadI "loadi" RS;
+    /// ra = nil
+    LoadNil "loadnil" R;
+
+    // ---- integer arithmetic (wrapping, 64-bit) ----
+    Add "add" RRR;
+    Sub "sub" RRR;
+    Mul "mul" RRR;
+    /// traps on division by zero
+    Div "div" RRR;
+    /// traps on division by zero
+    Rem "rem" RRR;
+    And "and" RRR;
+    Or "or" RRR;
+    Xor "xor" RRR;
+    /// shift amounts are masked to 6 bits
+    Shl "shl" RRR;
+    /// arithmetic shift right
+    Shr "shr" RRR;
+    Neg "neg" RR;
+    /// logical not: ra = 1 if rb is falsy else 0
+    Not "not" RR;
+    /// bitwise not
+    BNot "bnot" RR;
+
 }
