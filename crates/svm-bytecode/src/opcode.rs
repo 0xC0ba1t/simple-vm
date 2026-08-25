@@ -76,3 +76,13 @@ macro_rules! define_ops {
     };
 }
 
+define_ops! {
+    // ---- control / misc ----
+    /// do nothing
+    Nop "nop" None;
+    /// stop the whole VM, result nil
+    Halt "halt" None;
+    /// always traps
+    Unreachable "unreachable" None;
+
+}
