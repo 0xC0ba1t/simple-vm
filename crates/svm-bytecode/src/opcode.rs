@@ -116,4 +116,29 @@ define_ops! {
     /// bitwise not
     BNot "bnot" RR;
 
+    // ---- float arithmetic ----
+    FAdd "fadd" RRR;
+    FSub "fsub" RRR;
+    FMul "fmul" RRR;
+    FDiv "fdiv" RRR;
+    FNeg "fneg" RR;
+    /// int -> float
+    I2F "i2f" RR;
+    /// float -> int (saturating)
+    F2I "f2i" RR;
+
+    // ---- comparison (result is Int 0 or 1) ----
+    /// generic equality (strings compare by content, other refs by identity)
+    Eq "eq" RRR;
+    Ne "ne" RRR;
+    Lt "lt" RRR;
+    Le "le" RRR;
+    Gt "gt" RRR;
+    Ge "ge" RRR;
+    FEq "feq" RRR;
+    FLt "flt" RRR;
+    FLe "fle" RRR;
+    /// ra = 1 if rb is nil
+    IsNil "isnil" RR;
+
 }
