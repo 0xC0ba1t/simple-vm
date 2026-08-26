@@ -26,4 +26,39 @@ impl Instr {
     pub fn a(self) -> u8 {
         (self.0 >> 8) as u8
     }
+    #[inline]
+    pub fn b(self) -> u8 {
+        (self.0 >> 16) as u8
+    }
+    #[inline]
+    pub fn c(self) -> u8 {
+        (self.0 >> 24) as u8
+    }
+    #[inline]
+    pub fn bx(self) -> u16 {
+        (self.0 >> 16) as u16
+    }
+    #[inline]
+    pub fn sbx(self) -> i16 {
+        (self.0 >> 16) as u16 as i16
+    }
 }
+
+impl fmt::Debug for Instr {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.opcode() {
+            Some(op) => write!(
+                f,
+                "{} a={} b={} c={} (bx={} sbx={})",
+                op.mnemonic(),
+                self.a(),
+                self.b(),
+                self.c(),
+                self.bx(),
+                self.sbx()
+            ),
+            None => write!(f, "<invalid {:#010x}>", self.0),
+        }
+    }
+}
+
