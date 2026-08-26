@@ -141,4 +141,29 @@ define_ops! {
     /// ra = 1 if rb is nil
     IsNil "isnil" RR;
 
+    // ---- jumps (offset relative to the next instruction) ----
+    Jmp "jmp" J;
+    /// jump if ra is truthy (anything except nil and Int 0)
+    Jt "jt" RJ;
+    /// jump if ra is falsy
+    Jf "jf" RJ;
+
+    // ---- calls ----
+    /// call function bx; args in ra.., result in ra
+    Call "call" RF;
+    /// call import bx; args in ra.., result in ra
+    CallHost "callh" RH;
+    /// callee funcref in ra, b args in ra+1.., result in ra
+    CallInd "calli" RI;
+    /// return ra
+    Ret "ret" R;
+    /// return nil
+    RetNil "retnil" None;
+    /// ra = reference to function bx
+    FuncRef "funcref" RF;
+
+    // ---- globals ----
+    GetGlobal "getglobal" RG;
+    SetGlobal "setglobal" RG;
+
 }
