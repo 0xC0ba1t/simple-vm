@@ -166,4 +166,33 @@ define_ops! {
     GetGlobal "getglobal" RG;
     SetGlobal "setglobal" RG;
 
+    // ---- heap: arrays ----
+    /// ra = new array, length = rb
+    NewArray "newarray" RR;
+    /// ra = rb[rc]
+    ArrGet "arrget" RRR;
+    /// ra[rb] = rc
+    ArrSet "arrset" RRR;
+    /// ra = length of string/array/record/bytes rb
+    Len "len" RR;
+
+    // ---- heap: records ----
+    /// ra = new record with bx fields (all nil)
+    NewObj "newobj" RN;
+    /// ra = rb.fields[c]
+    GetField "getfield" RRI;
+    /// ra.fields[c] = rb
+    SetField "setfield" RRI;
+
+    // ---- heap: byte buffers (linear memory) ----
+    /// ra = new zeroed byte buffer, length = rb
+    NewBytes "newbytes" RR;
+    /// ra = rb[rc]
+    ByteGet "byteget" RRR;
+    /// ra[rb] = rc (low 8 bits)
+    ByteSet "byteset" RRR;
+
+    // ---- strings ----
+    /// ra = rb ++ rc
+    Concat "concat" RRR;
 }
