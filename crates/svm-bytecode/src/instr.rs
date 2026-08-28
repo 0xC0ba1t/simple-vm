@@ -62,3 +62,28 @@ impl fmt::Debug for Instr {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn field_roundtrip() {
+        let i = Instr::abc(Op::Add, 1, 2, 255);
+        assert_eq!(i.opcode(), Some(Op::Add));
+        assert_eq!((i.a(), i.b(), i.c()), (1, 2, 255));
+        let j = Instr::asbx(Op::Jmp, 0, -5);
+        assert_eq!(j.sbx(), -5);
+        let k = Instr::abx(Op::LoadK, 7, 65535);
+        assert_eq!((k.a(), k.bx()), (7, 65535));
+    }
+
+    #[test]
+    fn opcode_table_is_consistent() {
+        for (i, op) in Op::ALL.iter().enumerate() {
+            assert_eq!(*op as usize, i);
+            assert_eq!(Op::from_mnemonic(op.mnemonic()), Some(*op));
+        }
+        assert!(Op::ALL.len() < 256);
+        assert_eq!(Op::from_u8(255), None);
+    }
+}
