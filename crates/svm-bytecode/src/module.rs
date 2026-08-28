@@ -31,3 +31,26 @@ pub enum Const {
     Str(String),
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Function {
+    pub name: String,
+    pub nparams: u8,
+    /// Registers in the frame (1..=256). Parameters occupy `r0..nparams`.
+    pub nregs: u16,
+    pub code: Vec<Instr>,
+}
+
+/// A host function the module expects the runtime to provide.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Import {
+    pub module: String,
+    pub name: String,
+    pub nparams: u8,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Export {
+    pub name: String,
+    pub func: u32,
+}
+
