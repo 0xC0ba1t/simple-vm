@@ -170,4 +170,71 @@ impl Module {
         self.functions.iter().position(|f| f.name == name).map(|i| i as u32)
     }
 
+    pub fn encode(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        out.extend_from_slice(&MAGIC);
+        out.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
+
+        let mut w = W(Vec::new());
+        w.u32(self.consts.len() as u32);
+        for c in &self.consts {
+            match c {
+                Const::Int(v) => {
+                    w.u8(0);
+                    w.i64(*v)
+                }
+                Const::Float(v) => {
+                    w.u8(1);
+                    w.f64(*v)
+                }
+                Const::Str(s) => {
+                    w.u8(2);
+                    w.str(s)
+                }
+            }
+        }
+        section(&mut out, SEC_CONSTS, w);
+
+        let mut w = W(Vec::new());
+        w.u32(self.imports.len() as u32);
+        for i in &self.imports {
+            w.str(&i.module);
+            w.str(&i.name);
+            w.u8(i.nparams);
+        }
+        section(&mut out, SEC_IMPORTS, w);
+
+        let mut w = W(Vec::new());
+        w.u32(self.functions.len() as u32);
+        for f in &self.functions {
+            w.str(&f.name);
+            w.u8(f.nparams);
+            w.u16(f.nregs);
+            w.u32(f.code.len() as u32);
+            for i in &f.code {
+                w.u32(i.0);
+            }
+        }
+        section(&mut out, SEC_FUNCS, w);
+
+        let mut w = W(Vec::new());
+        w.u32(self.exports.len() as u32);
+        for e in &self.exports {
+            w.str(&e.name);
+            w.u32(e.func);
+        }
+        section(&mut out, SEC_EXPORTS, w);
+
+        let mut w = W(Vec::new());
+        w.u16(self.globals);
+        section(&mut out, SEC_GLOBALS, w);
+
+        if let Some(s) = self.start {
+            let mut w = W(Vec::new());
+            w.u32(s);
+            section(&mut out, SEC_START, w);
+        }
+        out
+    }
+
 }
