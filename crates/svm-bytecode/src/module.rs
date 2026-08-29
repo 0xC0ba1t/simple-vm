@@ -89,4 +89,32 @@ impl std::error::Error for FormatError {}
 
 struct W(Vec<u8>);
 impl W {
+    fn u8(&mut self, v: u8) {
+        self.0.push(v)
+    }
+    fn u16(&mut self, v: u16) {
+        self.0.extend_from_slice(&v.to_le_bytes())
+    }
+    fn u32(&mut self, v: u32) {
+        self.0.extend_from_slice(&v.to_le_bytes())
+    }
+    fn i64(&mut self, v: i64) {
+        self.0.extend_from_slice(&v.to_le_bytes())
+    }
+    fn f64(&mut self, v: f64) {
+        self.0.extend_from_slice(&v.to_bits().to_le_bytes())
+    }
+    fn str(&mut self, s: &str) {
+        self.u32(s.len() as u32);
+        self.0.extend_from_slice(s.as_bytes());
+    }
 }
+
+fn section(out: &mut Vec<u8>, id: u8, payload: W) {
+    out.push(id);
+    out.extend_from_slice(&(payload.0.len() as u32).to_le_bytes());
+    out.extend_from_slice(&payload.0);
+}
+
+// ---------------------------------------------------------------- reader
+
