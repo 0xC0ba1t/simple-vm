@@ -54,3 +54,39 @@ pub struct Export {
     pub func: u32,
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Module {
+    pub consts: Vec<Const>,
+    pub imports: Vec<Import>,
+    pub functions: Vec<Function>,
+    pub exports: Vec<Export>,
+    pub globals: u16,
+    /// Optional zero-argument entry point.
+    pub start: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FormatError {
+    BadMagic,
+    UnsupportedVersion(u16),
+    Truncated,
+    Invalid(String),
+}
+
+impl fmt::Display for FormatError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            FormatError::BadMagic => write!(f, "not an SVM module (bad magic)"),
+            FormatError::UnsupportedVersion(v) => write!(f, "unsupported module version {v}"),
+            FormatError::Truncated => write!(f, "module is truncated"),
+            FormatError::Invalid(m) => write!(f, "malformed module: {m}"),
+        }
+    }
+}
+impl std::error::Error for FormatError {}
+
+// ---------------------------------------------------------------- writer
+
+struct W(Vec<u8>);
+impl W {
+}
