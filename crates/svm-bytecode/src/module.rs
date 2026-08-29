@@ -150,4 +150,24 @@ impl<'a> R<'a> {
     fn f64(&mut self) -> Result<f64, FormatError> {
         Ok(f64::from_bits(u64::from_le_bytes(self.take(8)?.try_into().unwrap())))
     }
+    fn str(&mut self) -> Result<String, FormatError> {
+        let n = self.u32()? as usize;
+        let b = self.take(n)?;
+        String::from_utf8(b.to_vec()).map_err(|_| FormatError::Invalid("string is not utf-8".into()))
+    }
+    /// Read an element count, refusing counts that cannot possibly fit.
+    fn count(&mut self, min_elem_bytes: usize) -> Result<usize, FormatError> {
+        let n = self.u32()? as usize;
+        if n.saturating_mul(min_elem_bytes) > self.buf.len() - self.pos {
+            return Err(FormatError::Truncated);
+        }
+        Ok(n)
+    }
+}
+
+impl Module {
+    pub fn function_by_name(&self, name: &str) -> Option<u32> {
+        self.functions.iter().position(|f| f.name == name).map(|i| i as u32)
+    }
+
 }
