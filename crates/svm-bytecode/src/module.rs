@@ -237,4 +237,69 @@ impl Module {
         out
     }
 
+    /// Parse a module. This checks the *format* only; run
+    /// [`crate::verify`] before executing the result.
+    pub fn decode(bytes: &[u8]) -> Result<Module, FormatError> {
+        let mut r = R::new(bytes);
+        if r.take(4).map_err(|_| FormatError::BadMagic)? != MAGIC {
+            return Err(FormatError::BadMagic);
+        }
+        let version = r.u16()?;
+        if version != FORMAT_VERSION {
+            return Err(FormatError::UnsupportedVersion(version));
+        }
+        let mut m = Module::default();
+        let mut seen = [false; 256];
+        while !r.done() {
+            let id = r.u8()?;
+            let len = r.u32()? as usize;
+            let mut s = R::new(r.take(len)?);
+            if std::mem::replace(&mut seen[id as usize], true) {
+                return Err(FormatError::Invalid(format!("duplicate section {id}")));
+            }
+            match id {
+                SEC_CONSTS => {
+                    for _ in 0..s.count(2)? {
+                        m.consts.push(match s.u8()? {
+                            0 => Const::Int(s.i64()?),
+                            1 => Const::Float(s.f64()?),
+                            2 => Const::Str(s.str()?),
+                            t => return Err(FormatError::Invalid(format!("bad constant tag {t}"))),
+                        });
+                    }
+                }
+                SEC_IMPORTS => {
+                    for _ in 0..s.count(9)? {
+                        m.imports.push(Import { module: s.str()?, name: s.str()?, nparams: s.u8()? });
+                    }
+                }
+                SEC_FUNCS => {
+                    for _ in 0..s.count(11)? {
+                        let name = s.str()?;
+                        let nparams = s.u8()?;
+                        let nregs = s.u16()?;
+                        let n = s.count(4)?;
+                        let mut code = Vec::with_capacity(n);
+                        for _ in 0..n {
+                            code.push(Instr(s.u32()?));
+                        }
+                        m.functions.push(Function { name, nparams, nregs, code });
+                    }
+                }
+                SEC_EXPORTS => {
+                    for _ in 0..s.count(8)? {
+                        m.exports.push(Export { name: s.str()?, func: s.u32()? });
+                    }
+                }
+                SEC_GLOBALS => m.globals = s.u16()?,
+                SEC_START => m.start = Some(s.u32()?),
+                _ => continue, // unknown section: skipped
+            }
+            if !s.done() {
+                return Err(FormatError::Invalid(format!("trailing bytes in section {id}")));
+            }
+        }
+        Ok(m)
+    }
 }
+
