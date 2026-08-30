@@ -308,4 +308,20 @@ mod tests {
     use super::*;
     use crate::opcode::Op;
 
+    fn sample() -> Module {
+        Module {
+            consts: vec![Const::Int(-7), Const::Float(2.5), Const::Str("héllo".into())],
+            imports: vec![Import { module: "env".into(), name: "println".into(), nparams: 1 }],
+            functions: vec![Function {
+                name: "main".into(),
+                nparams: 0,
+                nregs: 4,
+                code: vec![Instr::abx(Op::LoadK, 0, 2), Instr::abc(Op::RetNil, 0, 0, 0)],
+            }],
+            exports: vec![Export { name: "main".into(), func: 0 }],
+            globals: 3,
+            start: Some(0),
+        }
+    }
+
 }
