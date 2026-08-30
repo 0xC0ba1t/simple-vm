@@ -324,4 +324,10 @@ mod tests {
         }
     }
 
+    #[test]
+    fn roundtrip() {
+        let m = sample();
+        assert_eq!(Module::decode(&m.encode()).unwrap(), m);
+    }
+
 }
