@@ -303,3 +303,9 @@ impl Module {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::opcode::Op;
+
+}
