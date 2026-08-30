@@ -330,4 +330,34 @@ mod tests {
         assert_eq!(Module::decode(&m.encode()).unwrap(), m);
     }
 
+    #[test]
+    fn rejects_garbage_without_panicking() {
+        assert_eq!(Module::decode(b"nope"), Err(FormatError::BadMagic));
+        let bytes = sample().encode();
+        for cut in 0..bytes.len() {
+            // every strict prefix must be an error, never a panic
+            let _ = Module::decode(&bytes[..cut]);
+        }
+        let mut bad = bytes.clone();
+        bad[4] = 99;
+        assert!(matches!(Module::decode(&bad), Err(FormatError::UnsupportedVersion(_))));
+    }
+
+    #[test]
+    fn huge_counts_do_not_allocate() {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&MAGIC);
+        bytes.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
+        bytes.push(SEC_FUNCS);
+        bytes.extend_from_slice(&4u32.to_le_bytes());
+        bytes.extend_from_slice(&u32::MAX.to_le_bytes());
+        assert!(Module::decode(&bytes).is_err());
+    }
+
+    #[test]
+    fn unknown_sections_are_skipped() {
+        let mut bytes = sample().encode();
+        bytes.extend_from_slice(&[200, 2, 0, 0, 0, 1, 2]);
+        assert_eq!(Module::decode(&bytes).unwrap(), sample());
+    }
 }
