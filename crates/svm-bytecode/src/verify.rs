@@ -170,3 +170,9 @@ fn verify_function(m: &Module, fi: usize) -> Result<(), VerifyError> {
     Ok(())
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Const, Export, Function, Import, Instr};
+
+}
