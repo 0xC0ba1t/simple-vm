@@ -59,3 +59,114 @@ pub fn verify(m: &Module) -> Result<(), VerifyError> {
     Ok(())
 }
 
+fn verify_function(m: &Module, fi: usize) -> Result<(), VerifyError> {
+    let f = &m.functions[fi];
+    let name = Some(f.name.as_str());
+    let nregs = f.nregs as usize;
+    if nregs == 0 || nregs > 256 {
+        return err(name, None, "nregs must be in 1..=256");
+    }
+    if f.nparams as usize > nregs {
+        return err(name, None, "more parameters than registers");
+    }
+    if f.code.is_empty() {
+        return err(name, None, "empty function body");
+    }
+    let len = f.code.len();
+
+    for (pc, ins) in f.code.iter().enumerate() {
+        let at = Some(pc);
+        let Some(op) = ins.opcode() else {
+            return err(name, at, format!("invalid opcode {:#04x}", ins.0 & 0xff));
+        };
+        let (a, b, c, bx) = (ins.a() as usize, ins.b() as usize, ins.c() as usize, ins.bx() as usize);
+
+        let reg = |r: usize| -> Result<(), VerifyError> {
+            if r >= nregs {
+                err(name, at, format!("register r{r} out of range (nregs = {nregs})"))
+            } else {
+                Ok(())
+            }
+        };
+        // a call window [a, a+n) must fit inside the caller's frame
+        let window = |start: usize, n: usize| -> Result<(), VerifyError> {
+            if start + n > nregs {
+                err(name, at, format!("call window r{start}..r{} exceeds nregs = {nregs}", start + n))
+            } else {
+                Ok(())
+            }
+        };
+        let target = |sbx: i16| -> Result<(), VerifyError> {
+            let t = pc as i64 + 1 + sbx as i64;
+            if t < 0 || t >= len as i64 {
+                err(name, at, format!("jump target {t} outside function (0..{len})"))
+            } else {
+                Ok(())
+            }
+        };
+
+        match op.format() {
+            Format::None => {}
+            Format::R | Format::RN | Format::RS => reg(a)?,
+            Format::RR => {
+                reg(a)?;
+                reg(b)?
+            }
+            Format::RRR => {
+                reg(a)?;
+                reg(b)?;
+                reg(c)?
+            }
+            Format::RRI => {
+                reg(a)?;
+                reg(b)?
+            }
+            Format::RI => {
+                reg(a)?;
+                if op == Op::CallInd {
+                    window(a + 1, b)?;
+                }
+            }
+            Format::RK => {
+                reg(a)?;
+                if bx >= m.consts.len() {
+                    return err(name, at, format!("constant index {bx} out of range"));
+                }
+            }
+            Format::J => target(ins.sbx())?,
+            Format::RJ => {
+                reg(a)?;
+                target(ins.sbx())?
+            }
+            Format::RF => {
+                reg(a)?;
+                let Some(callee) = m.functions.get(bx) else {
+                    return err(name, at, format!("function index {bx} out of range"));
+                };
+                if op == Op::Call {
+                    window(a, callee.nparams as usize)?;
+                }
+            }
+            Format::RH => {
+                reg(a)?;
+                let Some(imp) = m.imports.get(bx) else {
+                    return err(name, at, format!("import index {bx} out of range"));
+                };
+                window(a, imp.nparams as usize)?;
+            }
+            Format::RG => {
+                reg(a)?;
+                if bx >= m.globals as usize {
+                    return err(name, at, format!("global index {bx} out of range"));
+                }
+            }
+        }
+    }
+
+    let last = f.code[len - 1].opcode().unwrap();
+    if !matches!(last, Op::Ret | Op::RetNil | Op::Jmp | Op::Halt | Op::Unreachable) {
+        return err(name, Some(len - 1), "function can fall off its end (last instruction must be ret/retnil/jmp/halt/unreachable)");
+    }
+    Ok(())
+}
+
