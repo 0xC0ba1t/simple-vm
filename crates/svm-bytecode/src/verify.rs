@@ -175,4 +175,10 @@ mod tests {
     use super::*;
     use crate::{Const, Export, Function, Import, Instr};
 
+    fn one(code: Vec<Instr>, nregs: u16) -> Module {
+        Module {
+            functions: vec![Function { name: "f".into(), nparams: 0, nregs, code }],
+            ..Default::default()
+        }
+    }
 }
