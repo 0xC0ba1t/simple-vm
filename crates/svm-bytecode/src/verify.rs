@@ -181,4 +181,8 @@ mod tests {
             ..Default::default()
         }
     }
+    fn ret() -> Instr {
+        Instr::abc(Op::RetNil, 0, 0, 0)
+    }
+
 }
