@@ -196,4 +196,27 @@ mod tests {
         assert!(verify(&m).unwrap_err().msg.contains("r5"));
     }
 
+    #[test]
+    fn rejects_bad_jump() {
+        let m = one(vec![Instr::asbx(Op::Jmp, 0, 10), ret()], 1);
+        assert!(verify(&m).unwrap_err().msg.contains("jump target"));
+        let m = one(vec![Instr::asbx(Op::Jmp, 0, -5), ret()], 1);
+        assert!(verify(&m).is_err());
+    }
+
+    #[test]
+    fn rejects_fall_off_end() {
+        let m = one(vec![Instr::abc(Op::Nop, 0, 0, 0)], 1);
+        assert!(verify(&m).unwrap_err().msg.contains("fall off"));
+    }
+
+    #[test]
+    fn rejects_bad_tables() {
+        assert!(verify(&one(vec![Instr::abx(Op::LoadK, 0, 0), ret()], 1)).is_err());
+        assert!(verify(&one(vec![Instr::abx(Op::Call, 0, 3), ret()], 1)).is_err());
+        assert!(verify(&one(vec![Instr::abx(Op::GetGlobal, 0, 0), ret()], 1)).is_err());
+        assert!(verify(&one(vec![Instr::abx(Op::CallHost, 0, 0), ret()], 1)).is_err());
+        assert!(verify(&one(vec![Instr(0xff), ret()], 1)).is_err());
+    }
+
 }
