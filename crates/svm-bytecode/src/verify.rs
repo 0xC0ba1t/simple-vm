@@ -190,4 +190,10 @@ mod tests {
         assert!(verify(&one(vec![ret()], 1)).is_ok());
     }
 
+    #[test]
+    fn rejects_bad_register() {
+        let m = one(vec![Instr::abc(Op::Move, 0, 5, 0), ret()], 2);
+        assert!(verify(&m).unwrap_err().msg.contains("r5"));
+    }
+
 }
