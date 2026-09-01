@@ -219,4 +219,25 @@ mod tests {
         assert!(verify(&one(vec![Instr(0xff), ret()], 1)).is_err());
     }
 
+    #[test]
+    fn checks_call_windows() {
+        let mut m = one(vec![Instr::abx(Op::CallHost, 1, 0), ret()], 2);
+        m.imports.push(Import { module: "e".into(), name: "n".into(), nparams: 2 });
+        assert!(verify(&m).unwrap_err().msg.contains("window"));
+        m.functions[0].nregs = 3;
+        assert!(verify(&m).is_ok());
+    }
+
+    #[test]
+    fn checks_exports_and_start() {
+        let mut m = one(vec![ret()], 1);
+        m.exports.push(Export { name: "x".into(), func: 4 });
+        assert!(verify(&m).is_err());
+        m.exports[0].func = 0;
+        m.start = Some(0);
+        m.consts.push(Const::Int(1));
+        assert!(verify(&m).is_ok());
+        m.functions[0].nparams = 1;
+        assert!(verify(&m).is_err());
+    }
 }
