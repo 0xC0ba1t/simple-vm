@@ -185,4 +185,9 @@ mod tests {
         Instr::abc(Op::RetNil, 0, 0, 0)
     }
 
+    #[test]
+    fn accepts_minimal() {
+        assert!(verify(&one(vec![ret()], 1)).is_ok());
+    }
+
 }
