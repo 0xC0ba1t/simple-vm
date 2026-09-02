@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/svm-bytecode",
+    "crates/svm-memory",
 ]
 
 [workspace.package]
