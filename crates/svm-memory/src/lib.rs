@@ -26,3 +26,19 @@ pub enum Value {
     Func(u32),
 }
 
+impl Value {
+    pub fn type_name(&self) -> &'static str {
+        match self {
+            Value::Nil => "nil",
+            Value::Int(_) => "int",
+            Value::Float(_) => "float",
+            Value::Ref(_) => "ref",
+            Value::Func(_) => "func",
+        }
+    }
+    /// `nil` and `Int(0)` are falsy; everything else is truthy.
+    pub fn truthy(&self) -> bool {
+        !matches!(self, Value::Nil | Value::Int(0))
+    }
+}
+
