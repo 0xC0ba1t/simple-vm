@@ -42,3 +42,28 @@ impl Value {
     }
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub enum Object {
+    Str(String),
+    Array(Vec<Value>),
+    /// Fixed-size record of fields.
+    Record(Vec<Value>),
+    /// Zero-initialised byte buffer: the VM's linear memory.
+    Bytes(Vec<u8>),
+}
+
+const OBJ_OVERHEAD: usize = 32;
+const VALUE_SIZE: usize = std::mem::size_of::<Value>();
+
+impl Object {
+    /// Approximate footprint in bytes, used for accounting.
+    pub fn size(&self) -> usize {
+        OBJ_OVERHEAD
+            + match self {
+                Object::Str(s) => s.len(),
+                Object::Array(v) | Object::Record(v) => v.len() * VALUE_SIZE,
+                Object::Bytes(b) => b.len(),
+            }
+    }
+}
+
