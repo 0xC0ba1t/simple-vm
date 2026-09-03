@@ -87,3 +87,29 @@ impl fmt::Display for MemError {
 }
 impl std::error::Error for MemError {}
 
+#[derive(Debug, Clone)]
+pub struct HeapConfig {
+    /// Allocated bytes that trigger the first collection.
+    pub initial_threshold: usize,
+    /// Hard cap on live bytes; allocations beyond it fail with `OutOfMemory`.
+    pub limit: usize,
+}
+
+impl Default for HeapConfig {
+    fn default() -> Self {
+        HeapConfig { initial_threshold: 1 << 20, limit: 512 << 20 }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct HeapStats {
+    pub collections: u64,
+    pub total_allocations: u64,
+    pub bytes_freed: u64,
+}
+
+struct Slot {
+    obj: Option<Object>,
+    marked: bool,
+}
+
