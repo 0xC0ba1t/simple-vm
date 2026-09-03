@@ -67,3 +67,23 @@ impl Object {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MemError {
+    OutOfMemory,
+    /// The handle does not refer to a live object.
+    BadHandle,
+    /// The value is not a reference to the expected kind of object.
+    WrongKind(&'static str),
+}
+
+impl fmt::Display for MemError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            MemError::OutOfMemory => write!(f, "out of memory"),
+            MemError::BadHandle => write!(f, "dangling heap handle"),
+            MemError::WrongKind(k) => write!(f, "expected {k}"),
+        }
+    }
+}
+impl std::error::Error for MemError {}
+
