@@ -113,3 +113,22 @@ struct Slot {
     marked: bool,
 }
 
+pub struct Heap {
+    slots: Vec<Slot>,
+    free: Vec<u32>,
+    used: usize,
+    threshold: usize,
+    min_threshold: usize,
+    limit: usize,
+    live: usize,
+    stats: HeapStats,
+}
+
+impl Default for Heap {
+    fn default() -> Self {
+        Heap::new(HeapConfig::default())
+    }
+}
+
+impl Heap {
+}
