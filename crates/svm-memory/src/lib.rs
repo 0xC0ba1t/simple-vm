@@ -263,4 +263,46 @@ impl Heap {
         }
     }
 
+    /// Stop-the-world mark & sweep. Anything not reachable from `roots` is
+    /// freed. Returns the number of bytes reclaimed.
+    pub fn collect<I: IntoIterator<Item = Value>>(&mut self, roots: I) -> usize {
+        let mut gray = Vec::new();
+        for v in roots {
+            if let Value::Ref(h) = v {
+                self.mark(h, &mut gray);
+            }
+        }
+        while let Some(h) = gray.pop() {
+            let n = match &self.slots[h.0 as usize].obj {
+                Some(Object::Array(v)) | Some(Object::Record(v)) => v.len(),
+                _ => 0,
+            };
+            for i in 0..n {
+                let child = match &self.slots[h.0 as usize].obj {
+                    Some(Object::Array(v)) | Some(Object::Record(v)) => v[i],
+                    _ => break,
+                };
+                if let Value::Ref(c) = child {
+                    self.mark(c, &mut gray);
+                }
+            }
+        }
+        let mut freed = 0usize;
+        for (i, s) in self.slots.iter_mut().enumerate() {
+            if s.marked {
+                s.marked = false;
+            } else if let Some(obj) = s.obj.take() {
+                freed += obj.size();
+                self.live -= 1;
+                self.free.push(i as u32);
+            }
+        }
+        self.used -= freed;
+        self.stats.collections += 1;
+        self.stats.bytes_freed += freed as u64;
+        // Next collection once the heap has doubled, but never below the floor.
+        self.threshold = self.used.saturating_mul(2).max(self.min_threshold);
+        freed
+    }
 }
+
