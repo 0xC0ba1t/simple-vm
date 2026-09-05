@@ -157,4 +157,31 @@ impl Heap {
         self.used >= self.threshold
     }
 
+    /// Would an allocation of `bytes` fit under the limit?
+    pub fn check(&self, bytes: usize) -> Result<(), MemError> {
+        match self.used.checked_add(bytes) {
+            Some(t) if t <= self.limit => Ok(()),
+            _ => Err(MemError::OutOfMemory),
+        }
+    }
+
+    fn insert(&mut self, obj: Object) -> Result<Handle, MemError> {
+        self.check(obj.size())?;
+        self.used += obj.size();
+        self.live += 1;
+        self.stats.total_allocations += 1;
+        if let Some(i) = self.free.pop() {
+            self.slots[i as usize] = Slot { obj: Some(obj), marked: false };
+            return Ok(Handle(i));
+        }
+        if self.slots.len() >= u32::MAX as usize {
+            return Err(MemError::OutOfMemory);
+        }
+        self.slots.push(Slot { obj: Some(obj), marked: false });
+        Ok(Handle(self.slots.len() as u32 - 1))
+    }
+
+    pub fn alloc_str(&mut self, s: String) -> Result<Handle, MemError> {
+        self.insert(Object::Str(s))
+    }
 }
