@@ -184,4 +184,24 @@ impl Heap {
     pub fn alloc_str(&mut self, s: String) -> Result<Handle, MemError> {
         self.insert(Object::Str(s))
     }
+    pub fn alloc_array(&mut self, len: usize) -> Result<Handle, MemError> {
+        self.check(OBJ_OVERHEAD.saturating_add(len.saturating_mul(VALUE_SIZE)))?;
+        self.insert(Object::Array(vec![Value::Nil; len]))
+    }
+    pub fn alloc_record(&mut self, fields: usize) -> Result<Handle, MemError> {
+        self.check(OBJ_OVERHEAD.saturating_add(fields.saturating_mul(VALUE_SIZE)))?;
+        self.insert(Object::Record(vec![Value::Nil; fields]))
+    }
+    pub fn alloc_bytes(&mut self, len: usize) -> Result<Handle, MemError> {
+        self.check(OBJ_OVERHEAD.saturating_add(len))?;
+        self.insert(Object::Bytes(vec![0; len]))
+    }
+
+    pub fn get(&self, h: Handle) -> Result<&Object, MemError> {
+        self.slots.get(h.0 as usize).and_then(|s| s.obj.as_ref()).ok_or(MemError::BadHandle)
+    }
+    pub fn get_mut(&mut self, h: Handle) -> Result<&mut Object, MemError> {
+        self.slots.get_mut(h.0 as usize).and_then(|s| s.obj.as_mut()).ok_or(MemError::BadHandle)
+    }
+
 }
