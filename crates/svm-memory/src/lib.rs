@@ -229,4 +229,29 @@ impl Heap {
             _ => Err(MemError::WrongKind("array")),
         }
     }
+    pub fn record(&self, v: Value) -> Result<&Vec<Value>, MemError> {
+        match self.get(Self::handle(v, "record")?)? {
+            Object::Record(a) => Ok(a),
+            _ => Err(MemError::WrongKind("record")),
+        }
+    }
+    pub fn record_mut(&mut self, v: Value) -> Result<&mut Vec<Value>, MemError> {
+        match self.get_mut(Self::handle(v, "record")?)? {
+            Object::Record(a) => Ok(a),
+            _ => Err(MemError::WrongKind("record")),
+        }
+    }
+    pub fn bytes(&self, v: Value) -> Result<&Vec<u8>, MemError> {
+        match self.get(Self::handle(v, "bytes")?)? {
+            Object::Bytes(a) => Ok(a),
+            _ => Err(MemError::WrongKind("bytes")),
+        }
+    }
+    pub fn bytes_mut(&mut self, v: Value) -> Result<&mut Vec<u8>, MemError> {
+        match self.get_mut(Self::handle(v, "bytes")?)? {
+            Object::Bytes(a) => Ok(a),
+            _ => Err(MemError::WrongKind("bytes")),
+        }
+    }
+
 }
