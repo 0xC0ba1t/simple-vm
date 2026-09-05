@@ -306,3 +306,19 @@ impl Heap {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unreachable_objects_are_freed() {
+        let mut h = Heap::default();
+        let keep = h.alloc_array(4).unwrap();
+        let _drop = h.alloc_str("garbage".into()).unwrap();
+        let freed = h.collect([Value::Ref(keep)]);
+        assert!(freed > 0);
+        assert_eq!(h.live_objects(), 1);
+        assert!(h.get(keep).is_ok());
+    }
+
+}
