@@ -204,4 +204,29 @@ impl Heap {
         self.slots.get_mut(h.0 as usize).and_then(|s| s.obj.as_mut()).ok_or(MemError::BadHandle)
     }
 
+    fn handle(v: Value, kind: &'static str) -> Result<Handle, MemError> {
+        match v {
+            Value::Ref(h) => Ok(h),
+            _ => Err(MemError::WrongKind(kind)),
+        }
+    }
+
+    pub fn str(&self, v: Value) -> Result<&str, MemError> {
+        match self.get(Self::handle(v, "string")?)? {
+            Object::Str(s) => Ok(s),
+            _ => Err(MemError::WrongKind("string")),
+        }
+    }
+    pub fn array(&self, v: Value) -> Result<&Vec<Value>, MemError> {
+        match self.get(Self::handle(v, "array")?)? {
+            Object::Array(a) => Ok(a),
+            _ => Err(MemError::WrongKind("array")),
+        }
+    }
+    pub fn array_mut(&mut self, v: Value) -> Result<&mut Vec<Value>, MemError> {
+        match self.get_mut(Self::handle(v, "array")?)? {
+            Object::Array(a) => Ok(a),
+            _ => Err(MemError::WrongKind("array")),
+        }
+    }
 }
