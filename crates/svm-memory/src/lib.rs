@@ -254,4 +254,13 @@ impl Heap {
         }
     }
 
+    fn mark(&mut self, h: Handle, gray: &mut Vec<Handle>) {
+        if let Some(s) = self.slots.get_mut(h.0 as usize) {
+            if s.obj.is_some() && !s.marked {
+                s.marked = true;
+                gray.push(h);
+            }
+        }
+    }
+
 }
