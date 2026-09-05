@@ -131,4 +131,30 @@ impl Default for Heap {
 }
 
 impl Heap {
+    pub fn new(cfg: HeapConfig) -> Heap {
+        Heap {
+            slots: Vec::new(),
+            free: Vec::new(),
+            used: 0,
+            threshold: cfg.initial_threshold,
+            min_threshold: cfg.initial_threshold,
+            limit: cfg.limit,
+            live: 0,
+            stats: HeapStats::default(),
+        }
+    }
+
+    pub fn used_bytes(&self) -> usize {
+        self.used
+    }
+    pub fn live_objects(&self) -> usize {
+        self.live
+    }
+    pub fn stats(&self) -> HeapStats {
+        self.stats
+    }
+    pub fn should_collect(&self) -> bool {
+        self.used >= self.threshold
+    }
+
 }
