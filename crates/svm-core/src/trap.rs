@@ -60,3 +60,19 @@ pub struct VmError {
     pub trace: Vec<TraceEntry>,
 }
 
+impl fmt::Display for VmError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "trap: {}", self.trap)?;
+        for t in &self.trace {
+            write!(f, "\n    at {} (pc {})", t.function, t.pc)?;
+        }
+        Ok(())
+    }
+}
+impl std::error::Error for VmError {}
+
+impl From<Trap> for VmError {
+    fn from(trap: Trap) -> VmError {
+        VmError { trap, trace: Vec::new() }
+    }
+}
