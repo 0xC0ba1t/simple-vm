@@ -37,3 +37,26 @@ impl fmt::Display for Trap {
 }
 impl std::error::Error for Trap {}
 
+impl From<MemError> for Trap {
+    fn from(e: MemError) -> Trap {
+        match e {
+            MemError::OutOfMemory => Trap::OutOfMemory,
+            MemError::BadHandle => Trap::BadHandle,
+            MemError::WrongKind(k) => Trap::TypeMismatch(k),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TraceEntry {
+    pub function: String,
+    pub pc: usize,
+}
+
+/// A trap plus the call stack at the moment it happened (innermost first).
+#[derive(Debug, Clone, PartialEq)]
+pub struct VmError {
+    pub trap: Trap,
+    pub trace: Vec<TraceEntry>,
+}
+
