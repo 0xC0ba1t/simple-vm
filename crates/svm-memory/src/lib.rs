@@ -321,4 +321,32 @@ mod tests {
         assert!(h.get(keep).is_ok());
     }
 
+    #[test]
+    fn reachability_is_transitive_and_handles_cycles() {
+        let mut h = Heap::default();
+        let a = h.alloc_array(1).unwrap();
+        let b = h.alloc_array(2).unwrap();
+        let s = h.alloc_str("x".into()).unwrap();
+        h.array_mut(Value::Ref(a)).unwrap()[0] = Value::Ref(b);
+        h.array_mut(Value::Ref(b)).unwrap()[0] = Value::Ref(a); // cycle
+        let r = h.alloc_record(2).unwrap();
+        h.record_mut(Value::Ref(r)).unwrap()[1] = Value::Ref(s);
+        h.array_mut(Value::Ref(b)).unwrap()[1] = Value::Ref(r);
+        h.collect([Value::Ref(a)]);
+        assert_eq!(h.live_objects(), 4);
+        h.collect([]);
+        assert_eq!(h.live_objects(), 0);
+        assert_eq!(h.used_bytes(), 0);
+    }
+
+    #[test]
+    fn slots_are_reused() {
+        let mut h = Heap::default();
+        let a = h.alloc_bytes(8).unwrap();
+        h.collect([]);
+        let b = h.alloc_bytes(8).unwrap();
+        assert_eq!(a, b);
+        assert_eq!(h.get(a).unwrap(), &Object::Bytes(vec![0; 8]));
+    }
+
 }
