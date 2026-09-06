@@ -349,4 +349,22 @@ mod tests {
         assert_eq!(h.get(a).unwrap(), &Object::Bytes(vec![0; 8]));
     }
 
+    #[test]
+    fn limit_is_enforced_before_allocating() {
+        let mut h = Heap::new(HeapConfig { initial_threshold: 1024, limit: 4096 });
+        assert_eq!(h.alloc_array(usize::MAX), Err(MemError::OutOfMemory));
+        assert_eq!(h.alloc_bytes(1 << 40), Err(MemError::OutOfMemory));
+        assert!(h.alloc_bytes(1000).is_ok());
+        assert!(h.alloc_bytes(4000).is_err());
+    }
+
+    #[test]
+    fn kind_checks() {
+        let mut h = Heap::default();
+        let s = Value::Ref(h.alloc_str("hi".into()).unwrap());
+        assert_eq!(h.str(s).unwrap(), "hi");
+        assert_eq!(h.array(s), Err(MemError::WrongKind("array")));
+        assert_eq!(h.str(Value::Int(1)), Err(MemError::WrongKind("string")));
+        assert_eq!(h.str(Value::Ref(Handle(99))), Err(MemError::BadHandle));
+    }
 }
