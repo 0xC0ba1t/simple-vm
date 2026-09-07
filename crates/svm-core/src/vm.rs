@@ -22,3 +22,21 @@ pub struct VmConfig {
     pub heap: HeapConfig,
 }
 
+impl Default for VmConfig {
+    fn default() -> Self {
+        VmConfig { max_frames: 100_000, max_stack: 1 << 21, fuel: None, heap: HeapConfig::default() }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct VmStats {
+    pub instructions: u64,
+}
+
+#[derive(Debug)]
+pub enum VmInitError {
+    Verify(VerifyError),
+    HostCount { expected: usize, got: usize },
+    Mem(MemError),
+}
+
