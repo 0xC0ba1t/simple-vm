@@ -53,3 +53,26 @@ impl fmt::Display for VmInitError {
 }
 impl std::error::Error for VmInitError {}
 
+#[derive(Clone, Copy)]
+struct Frame {
+    func: u32,
+    /// Saved program counter (next instruction) while a callee runs.
+    pc: usize,
+    /// Index into the stack of this frame's r0.
+    base: usize,
+    /// Stack slot that receives the return value.
+    ret_slot: usize,
+}
+
+pub struct Vm {
+    module: Module,
+    hosts: Vec<HostFn>,
+    heap: Heap,
+    stack: Vec<Value>,
+    frames: Vec<Frame>,
+    globals: Vec<Value>,
+    consts: Vec<Value>,
+    cfg: VmConfig,
+    stats: VmStats,
+}
+
