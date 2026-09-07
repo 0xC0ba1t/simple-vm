@@ -40,3 +40,16 @@ pub enum VmInitError {
     Mem(MemError),
 }
 
+impl fmt::Display for VmInitError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            VmInitError::Verify(e) => write!(f, "{e}"),
+            VmInitError::HostCount { expected, got } => {
+                write!(f, "module declares {expected} imports but {got} host functions were supplied")
+            }
+            VmInitError::Mem(e) => write!(f, "could not allocate constants: {e}"),
+        }
+    }
+}
+impl std::error::Error for VmInitError {}
+
