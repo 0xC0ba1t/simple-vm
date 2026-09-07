@@ -76,3 +76,29 @@ pub struct Vm {
     stats: VmStats,
 }
 
+fn index(v: Value, len: usize) -> Result<usize, Trap> {
+    match v {
+        Value::Int(i) if i >= 0 && (i as u64) < len as u64 => Ok(i as usize),
+        Value::Int(index) => Err(Trap::OutOfBounds { index, len }),
+        _ => Err(Trap::TypeMismatch("int index")),
+    }
+}
+
+fn size_of(v: Value) -> Result<usize, Trap> {
+    match v {
+        Value::Int(i) if i >= 0 => Ok(usize::try_from(i).unwrap_or(usize::MAX)),
+        Value::Int(_) => Err(Trap::NegativeSize),
+        _ => Err(Trap::TypeMismatch("int size")),
+    }
+}
+
+fn values_equal(heap: &Heap, x: Value, y: Value) -> bool {
+    match (x, y) {
+        (Value::Ref(a), Value::Ref(b)) => {
+            a == b
+                || matches!((heap.get(a), heap.get(b)), (Ok(Object::Str(s)), Ok(Object::Str(t))) if s == t)
+        }
+        _ => x == y,
+    }
+}
+
