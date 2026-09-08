@@ -102,3 +102,25 @@ fn values_equal(heap: &Heap, x: Value, y: Value) -> bool {
     }
 }
 
+impl Vm {
+    /// Create a VM for `module`. The module is verified here; `hosts` must be
+    /// parallel to `module.imports`.
+    pub fn new(module: Module, hosts: Vec<HostFn>, cfg: VmConfig) -> Result<Vm, VmInitError> {
+        verify(&module).map_err(VmInitError::Verify)?;
+        if hosts.len() != module.imports.len() {
+            return Err(VmInitError::HostCount { expected: module.imports.len(), got: hosts.len() });
+        }
+        let mut heap = Heap::new(cfg.heap.clone());
+        let mut consts = Vec::with_capacity(module.consts.len());
+        for c in &module.consts {
+            consts.push(match c {
+                Const::Int(i) => Value::Int(*i),
+                Const::Float(f) => Value::Float(*f),
+                Const::Str(s) => Value::Ref(heap.alloc_str(s.clone()).map_err(VmInitError::Mem)?),
+            });
+        }
+        let globals = vec![Value::Nil; module.globals as usize];
+        Ok(Vm { module, hosts, heap, stack: Vec::new(), frames: Vec::new(), globals, consts, cfg, stats: VmStats::default() })
+    }
+
+}
