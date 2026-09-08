@@ -123,4 +123,18 @@ impl Vm {
         Ok(Vm { module, hosts, heap, stack: Vec::new(), frames: Vec::new(), globals, consts, cfg, stats: VmStats::default() })
     }
 
+    pub fn module(&self) -> &Module {
+        &self.module
+    }
+    pub fn heap(&self) -> &Heap {
+        &self.heap
+    }
+    /// Allocate on the VM's heap (e.g. to build string arguments). The result
+    /// is only guaranteed to stay alive if it is passed straight into `call`.
+    pub fn heap_mut(&mut self) -> &mut Heap {
+        &mut self.heap
+    }
+    pub fn stats(&self) -> VmStats {
+        self.stats
+    }
 }
