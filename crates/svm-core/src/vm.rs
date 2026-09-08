@@ -175,4 +175,15 @@ impl Vm {
         out
     }
 
+    fn backtrace(&self) -> Vec<TraceEntry> {
+        self.frames
+            .iter()
+            .rev()
+            .map(|f| TraceEntry {
+                function: self.module.functions[f.func as usize].name.clone(),
+                pc: f.pc.saturating_sub(1),
+            })
+            .collect()
+    }
+
 }
