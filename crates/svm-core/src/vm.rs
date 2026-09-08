@@ -141,4 +141,38 @@ impl Vm {
         self.globals.get(i).copied()
     }
 
+    /// Run function `func` with `args` to completion.
+    ///
+    /// Each call starts with a fresh stack and a fresh fuel budget; globals
+    /// and the heap persist between calls. Heap references in the returned
+    /// value are valid until the next call (a collection may free them
+    /// unless they are passed back in as arguments).
+    pub fn call(&mut self, func: u32, args: &[Value]) -> Result<Value, VmError> {
+        let Some(f) = self.module.functions.get(func as usize) else {
+            return Err(Trap::InvalidCall(format!("no function {func}")).into());
+        };
+        if args.len() != f.nparams as usize {
+            return Err(Trap::InvalidCall(format!(
+                "`{}` takes {} arguments, got {}",
+                f.name,
+                f.nparams,
+                args.len()
+            ))
+            .into());
+        }
+        let nregs = f.nregs as usize;
+        self.frames.clear();
+        self.stack.clear();
+        self.stack.resize(nregs, Value::Nil);
+        self.stack[..args.len()].copy_from_slice(args);
+        self.frames.push(Frame { func, pc: 0, base: 0, ret_slot: 0 });
+        let r = self.exec();
+        let out = match r {
+            Ok(v) => Ok(v),
+            Err(trap) => Err(VmError { trap, trace: self.backtrace() }),
+        };
+        self.frames.clear();
+        out
+    }
+
 }
