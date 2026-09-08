@@ -137,4 +137,8 @@ impl Vm {
     pub fn stats(&self) -> VmStats {
         self.stats
     }
+    pub fn global(&self, i: usize) -> Option<Value> {
+        self.globals.get(i).copied()
+    }
+
 }
