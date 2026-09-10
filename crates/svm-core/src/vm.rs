@@ -303,6 +303,7 @@ impl Vm {
             }
 
             match op {
+                Op::Nop => {}
 }
 }
 }
