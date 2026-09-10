@@ -186,4 +186,124 @@ impl Vm {
             .collect()
     }
 
+    fn exec(&mut self) -> Result<Value, Trap> {
+        let Vm { module, hosts, heap, stack, frames, globals, consts, cfg, stats } = self;
+        let module: &Module = module;
+
+        let mut fuel = cfg.fuel;
+        let mut steps: u64 = 0;
+        let top = *frames.last().unwrap();
+        let mut base = top.base;
+        let mut pc = top.pc;
+        let mut func: &Function = &module.functions[top.func as usize];
+        let mut code: &[Instr] = &func.code;
+
+        let result: Result<Value, Trap> = 'run: loop {
+            // Record the faulting pc in the innermost frame and leave the loop.
+            macro_rules! throw {
+                ($e:expr) => {{
+                    let e = $e;
+                    frames.last_mut().unwrap().pc = pc;
+                    break 'run Err(e);
+                }};
+            }
+            macro_rules! tri {
+                ($e:expr) => {
+                    match $e {
+                        Ok(v) => v,
+                        Err(e) => throw!(Trap::from(e)),
+                    }
+                };
+            }
+
+            if let Some(f) = fuel.as_mut() {
+                if *f == 0 {
+                    pc += 1;
+                    throw!(Trap::FuelExhausted);
+                }
+                *f -= 1;
+            }
+            steps += 1;
+
+            let ins = code[pc];
+            pc += 1;
+            let Some(op) = ins.opcode() else { throw!(Trap::Unreachable) };
+            let (a, b, c) = (ins.a() as usize, ins.b() as usize, ins.c() as usize);
+            let bx = ins.bx() as usize;
+
+            macro_rules! int2 {
+                (|$x:ident, $y:ident| $e:expr) => {{
+                    match (stack[base + b], stack[base + c]) {
+                        (Value::Int($x), Value::Int($y)) => {
+                            let v = $e;
+                            stack[base + a] = Value::Int(v);
+                        }
+                        _ => throw!(Trap::TypeMismatch("int operands")),
+                    }
+                }};
+            }
+            macro_rules! icmp {
+                (|$x:ident, $y:ident| $e:expr) => {{
+                    match (stack[base + b], stack[base + c]) {
+                        (Value::Int($x), Value::Int($y)) => stack[base + a] = Value::Int(($e) as i64),
+                        _ => throw!(Trap::TypeMismatch("int operands")),
+                    }
+                }};
+            }
+            macro_rules! fl2 {
+                (|$x:ident, $y:ident| $e:expr) => {{
+                    match (stack[base + b], stack[base + c]) {
+                        (Value::Float($x), Value::Float($y)) => stack[base + a] = Value::Float($e),
+                        _ => throw!(Trap::TypeMismatch("float operands")),
+                    }
+                }};
+            }
+            macro_rules! fcmp {
+                (|$x:ident, $y:ident| $e:expr) => {{
+                    match (stack[base + b], stack[base + c]) {
+                        (Value::Float($x), Value::Float($y)) => stack[base + a] = Value::Int(($e) as i64),
+                        _ => throw!(Trap::TypeMismatch("float operands")),
+                    }
+                }};
+            }
+            // Safe point: roots are the live register window, globals, constants.
+            macro_rules! gc_point {
+                () => {
+                    if heap.should_collect() {
+                        let top = base + func.nregs as usize;
+                        heap.collect(stack[..top].iter().chain(globals.iter()).chain(consts.iter()).copied());
+                    }
+                };
+            }
+            macro_rules! push_frame {
+                ($fi:expr, $nb:expr, $ret:expr) => {{
+                    let fi: usize = $fi;
+                    let nb: usize = $nb;
+                    let ret: usize = $ret;
+                    let callee = &module.functions[fi];
+                    let need = nb + callee.nregs as usize;
+                    if frames.len() >= cfg.max_frames || need > cfg.max_stack {
+                        throw!(Trap::StackOverflow);
+                    }
+                    if stack.len() < need {
+                        stack.resize(need, Value::Nil);
+                    }
+                    // Non-parameter registers start as nil so stale values from
+                    // earlier frames can never be observed (or dangle).
+                    for s in &mut stack[nb + callee.nparams as usize..need] {
+                        *s = Value::Nil;
+                    }
+                    frames.last_mut().unwrap().pc = pc;
+                    frames.push(Frame { func: fi as u32, pc: 0, base: nb, ret_slot: ret });
+                    func = callee;
+                    code = &callee.code;
+                    base = nb;
+                    pc = 0;
+                }};
+            }
+
+            match op {
+}
+}
+}
 }
