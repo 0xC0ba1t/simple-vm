@@ -337,6 +337,28 @@ impl Vm {
                     _ => throw!(Trap::TypeMismatch("int operand")),
                 },
                 Op::Not => stack[base + a] = Value::Int(!stack[base + b].truthy() as i64),
+                Op::BNot => match stack[base + b] {
+                    Value::Int(x) => stack[base + a] = Value::Int(!x),
+                    _ => throw!(Trap::TypeMismatch("int operand")),
+                },
+
+                Op::FAdd => fl2!(|x, y| x + y),
+                Op::FSub => fl2!(|x, y| x - y),
+                Op::FMul => fl2!(|x, y| x * y),
+                Op::FDiv => fl2!(|x, y| x / y),
+                Op::FNeg => match stack[base + b] {
+                    Value::Float(x) => stack[base + a] = Value::Float(-x),
+                    _ => throw!(Trap::TypeMismatch("float operand")),
+                },
+                Op::I2F => match stack[base + b] {
+                    Value::Int(x) => stack[base + a] = Value::Float(x as f64),
+                    _ => throw!(Trap::TypeMismatch("int operand")),
+                },
+                Op::F2I => match stack[base + b] {
+                    Value::Float(x) => stack[base + a] = Value::Int(x as i64),
+                    _ => throw!(Trap::TypeMismatch("float operand")),
+                },
+
 }
 }
 }
