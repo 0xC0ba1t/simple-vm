@@ -307,6 +307,7 @@ impl Vm {
                 Op::Halt => break 'run Ok(Value::Nil),
                 Op::Unreachable => throw!(Trap::Unreachable),
 
+                Op::Move => stack[base + a] = stack[base + b],
 }
 }
 }
