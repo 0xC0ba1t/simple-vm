@@ -304,6 +304,7 @@ impl Vm {
 
             match op {
                 Op::Nop => {}
+                Op::Halt => break 'run Ok(Value::Nil),
 }
 }
 }
