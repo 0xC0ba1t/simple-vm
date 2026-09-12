@@ -308,6 +308,13 @@ impl Vm {
                 Op::Unreachable => throw!(Trap::Unreachable),
 
                 Op::Move => stack[base + a] = stack[base + b],
+                Op::LoadK => stack[base + a] = consts[bx],
+                Op::LoadI => stack[base + a] = Value::Int(ins.sbx() as i64),
+                Op::LoadNil => stack[base + a] = Value::Nil,
+
+                Op::Add => int2!(|x, y| x.wrapping_add(y)),
+                Op::Sub => int2!(|x, y| x.wrapping_sub(y)),
+                Op::Mul => int2!(|x, y| x.wrapping_mul(y)),
 }
 }
 }
