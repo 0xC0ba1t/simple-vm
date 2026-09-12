@@ -359,6 +359,23 @@ impl Vm {
                     _ => throw!(Trap::TypeMismatch("float operand")),
                 },
 
+                Op::Eq => stack[base + a] = Value::Int(values_equal(heap, stack[base + b], stack[base + c]) as i64),
+                Op::Ne => stack[base + a] = Value::Int(!values_equal(heap, stack[base + b], stack[base + c]) as i64),
+                Op::Lt => icmp!(|x, y| x < y),
+                Op::Le => icmp!(|x, y| x <= y),
+                Op::Gt => icmp!(|x, y| x > y),
+                Op::Ge => icmp!(|x, y| x >= y),
+                Op::FEq => fcmp!(|x, y| x == y),
+                Op::FLt => fcmp!(|x, y| x < y),
+                Op::FLe => fcmp!(|x, y| x <= y),
+                Op::IsNil => stack[base + a] = Value::Int(matches!(stack[base + b], Value::Nil) as i64),
+
+                Op::Jmp => pc = (pc as isize + ins.sbx() as isize) as usize,
+                Op::Jt => {
+                    if stack[base + a].truthy() {
+                        pc = (pc as isize + ins.sbx() as isize) as usize;
+                    }
+                }
 }
 }
 }
