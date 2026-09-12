@@ -315,6 +315,28 @@ impl Vm {
                 Op::Add => int2!(|x, y| x.wrapping_add(y)),
                 Op::Sub => int2!(|x, y| x.wrapping_sub(y)),
                 Op::Mul => int2!(|x, y| x.wrapping_mul(y)),
+                Op::Div => int2!(|x, y| {
+                    if y == 0 {
+                        throw!(Trap::DivideByZero)
+                    }
+                    x.wrapping_div(y)
+                }),
+                Op::Rem => int2!(|x, y| {
+                    if y == 0 {
+                        throw!(Trap::DivideByZero)
+                    }
+                    x.wrapping_rem(y)
+                }),
+                Op::And => int2!(|x, y| x & y),
+                Op::Or => int2!(|x, y| x | y),
+                Op::Xor => int2!(|x, y| x ^ y),
+                Op::Shl => int2!(|x, y| x.wrapping_shl(y as u32)),
+                Op::Shr => int2!(|x, y| x.wrapping_shr(y as u32)),
+                Op::Neg => match stack[base + b] {
+                    Value::Int(x) => stack[base + a] = Value::Int(x.wrapping_neg()),
+                    _ => throw!(Trap::TypeMismatch("int operand")),
+                },
+                Op::Not => stack[base + a] = Value::Int(!stack[base + b].truthy() as i64),
 }
 }
 }
