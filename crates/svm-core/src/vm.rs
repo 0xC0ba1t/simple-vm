@@ -399,6 +399,26 @@ impl Vm {
                     }
                     push_frame!(fi, base + a + 1, base + a);
                 }
+                Op::CallHost => {
+                    gc_point!();
+                    let n = module.imports[bx].nparams as usize;
+                    let r = (*hosts[bx])(heap, &stack[base + a..base + a + n]);
+                    stack[base + a] = tri!(r);
+                }
+                Op::Ret | Op::RetNil => {
+                    let v = if op == Op::Ret { stack[base + a] } else { Value::Nil };
+                    let done = frames.pop().unwrap();
+                    stack[done.ret_slot] = v;
+                    match frames.last() {
+                        None => break 'run Ok(v),
+                        Some(t) => {
+                            base = t.base;
+                            pc = t.pc;
+                            func = &module.functions[t.func as usize];
+                            code = &func.code;
+                        }
+                    }
+                }
 }
 }
 }
