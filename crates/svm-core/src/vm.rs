@@ -459,6 +459,23 @@ impl Vm {
                     let h = tri!(heap.alloc_record(bx));
                     stack[base + a] = Value::Ref(h);
                 }
+                Op::GetField => {
+                    let rec = tri!(heap.record(stack[base + b]));
+                    let Some(v) = rec.get(c).copied() else {
+                        throw!(Trap::OutOfBounds { index: c as i64, len: rec.len() })
+                    };
+                    stack[base + a] = v;
+                }
+                Op::SetField => {
+                    let v = stack[base + b];
+                    let rec = tri!(heap.record_mut(stack[base + a]));
+                    let len = rec.len();
+                    let Some(slot) = rec.get_mut(c) else {
+                        throw!(Trap::OutOfBounds { index: c as i64, len })
+                    };
+                    *slot = v;
+                }
+
 }
 }
 }
