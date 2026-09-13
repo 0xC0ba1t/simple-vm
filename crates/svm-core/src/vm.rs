@@ -436,6 +436,29 @@ impl Vm {
                     let v = arr[i];
                     stack[base + a] = v;
                 }
+                Op::ArrSet => {
+                    let (iv, v) = (stack[base + b], stack[base + c]);
+                    let arr = tri!(heap.array_mut(stack[base + a]));
+                    let i = tri!(index(iv, arr.len()));
+                    arr[i] = v;
+                }
+                Op::Len => {
+                    let n = match stack[base + b] {
+                        Value::Ref(h) => match tri!(heap.get(h)) {
+                            Object::Str(s) => s.len(),
+                            Object::Array(v) | Object::Record(v) => v.len(),
+                            Object::Bytes(v) => v.len(),
+                        },
+                        _ => throw!(Trap::TypeMismatch("string, array, record or bytes")),
+                    };
+                    stack[base + a] = Value::Int(n as i64);
+                }
+
+                Op::NewObj => {
+                    gc_point!();
+                    let h = tri!(heap.alloc_record(bx));
+                    stack[base + a] = Value::Ref(h);
+                }
 }
 }
 }
