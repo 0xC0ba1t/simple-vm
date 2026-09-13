@@ -496,7 +496,23 @@ impl Vm {
                     bs[i] = v as u8;
                 }
 
-}
-}
-}
+                Op::Concat => {
+                    gc_point!();
+                    let s = {
+                        let x = tri!(heap.str(stack[base + b]));
+                        let y = tri!(heap.str(stack[base + c]));
+                        tri!(heap.check(64 + x.len() + y.len()));
+                        let mut s = String::with_capacity(x.len() + y.len());
+                        s.push_str(x);
+                        s.push_str(y);
+                        s
+                    };
+                    let h = tri!(heap.alloc_str(s));
+                    stack[base + a] = Value::Ref(h);
+                }
+            }
+        };
+        stats.instructions += steps;
+        result
+    }
 }
