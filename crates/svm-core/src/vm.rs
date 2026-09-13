@@ -419,6 +419,23 @@ impl Vm {
                         }
                     }
                 }
+                Op::FuncRef => stack[base + a] = Value::Func(bx as u32),
+
+                Op::GetGlobal => stack[base + a] = globals[bx],
+                Op::SetGlobal => globals[bx] = stack[base + a],
+
+                Op::NewArray => {
+                    let n = tri!(size_of(stack[base + b]));
+                    gc_point!();
+                    let h = tri!(heap.alloc_array(n));
+                    stack[base + a] = Value::Ref(h);
+                }
+                Op::ArrGet => {
+                    let arr = tri!(heap.array(stack[base + b]));
+                    let i = tri!(index(stack[base + c], arr.len()));
+                    let v = arr[i];
+                    stack[base + a] = v;
+                }
 }
 }
 }
