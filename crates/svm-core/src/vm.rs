@@ -476,6 +476,26 @@ impl Vm {
                     *slot = v;
                 }
 
+                Op::NewBytes => {
+                    let n = tri!(size_of(stack[base + b]));
+                    gc_point!();
+                    let h = tri!(heap.alloc_bytes(n));
+                    stack[base + a] = Value::Ref(h);
+                }
+                Op::ByteGet => {
+                    let bs = tri!(heap.bytes(stack[base + b]));
+                    let i = tri!(index(stack[base + c], bs.len()));
+                    let v = bs[i];
+                    stack[base + a] = Value::Int(v as i64);
+                }
+                Op::ByteSet => {
+                    let (iv, v) = (stack[base + b], stack[base + c]);
+                    let Value::Int(v) = v else { throw!(Trap::TypeMismatch("int value")) };
+                    let bs = tri!(heap.bytes_mut(stack[base + a]));
+                    let i = tri!(index(iv, bs.len()));
+                    bs[i] = v as u8;
+                }
+
 }
 }
 }
