@@ -376,6 +376,29 @@ impl Vm {
                         pc = (pc as isize + ins.sbx() as isize) as usize;
                     }
                 }
+                Op::Jf => {
+                    if !stack[base + a].truthy() {
+                        pc = (pc as isize + ins.sbx() as isize) as usize;
+                    }
+                }
+
+                Op::Call => push_frame!(bx, base + a, base + a),
+                Op::CallInd => {
+                    let fi = match stack[base + a] {
+                        Value::Func(i) => i as usize,
+                        _ => throw!(Trap::TypeMismatch("function reference")),
+                    };
+                    let Some(callee) = module.functions.get(fi) else {
+                        throw!(Trap::InvalidCall(format!("no function {fi}")))
+                    };
+                    if callee.nparams as usize != b {
+                        throw!(Trap::InvalidCall(format!(
+                            "`{}` takes {} arguments, called with {}",
+                            callee.name, callee.nparams, b
+                        )))
+                    }
+                    push_frame!(fi, base + a + 1, base + a);
+                }
 }
 }
 }
