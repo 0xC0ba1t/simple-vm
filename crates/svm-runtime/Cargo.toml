@@ -1,0 +1,9 @@
+[package]
+name = "svm-runtime"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+svm-bytecode = { path = "../svm-bytecode" }
+svm-memory = { path = "../svm-memory" }
+svm-core = { path = "../svm-core" }
