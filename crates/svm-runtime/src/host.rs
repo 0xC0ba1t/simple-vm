@@ -14,4 +14,22 @@ impl HostRegistry {
         Self::default()
     }
 
+    /// Register `module.name` taking `nparams` arguments. Re-registering
+    /// replaces the previous definition.
+    pub fn register<F>(&mut self, module: &str, name: &str, nparams: u8, f: F)
+    where
+        F: Fn(&mut Heap, &[Value]) -> Result<Value, Trap> + 'static,
+    {
+        self.fns.insert((module.to_owned(), name.to_owned()), (nparams, Rc::new(f)));
+    }
+
+    pub(crate) fn resolve(&self, module: &str, name: &str, nparams: u8) -> Result<HostFn, String> {
+        match self.fns.get(&(module.to_owned(), name.to_owned())) {
+            None => Err(format!("unresolved import `{module}.{name}`")),
+            Some((n, _)) if *n != nparams => Err(format!(
+                "import `{module}.{name}` declared with {nparams} parameters but the host provides {n}"
+            )),
+            Some((_, f)) => Ok(f.clone()),
+        }
+    }
 }
