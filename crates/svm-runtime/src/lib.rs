@@ -59,4 +59,26 @@ impl Runtime {
         Runtime::from_module(module, registry, cfg)
     }
 
+    pub fn from_module(module: Module, registry: &HostRegistry, cfg: VmConfig) -> Result<Runtime, RuntimeError> {
+        svm_bytecode::verify(&module).map_err(RuntimeError::Verify)?;
+        let hosts: Vec<HostFn> = module
+            .imports
+            .iter()
+            .map(|i| registry.resolve(&i.module, &i.name, i.nparams))
+            .collect::<Result<_, _>>()
+            .map_err(RuntimeError::Link)?;
+        let exports = module.exports.iter().map(|e| (e.name.clone(), e.func)).collect();
+        let vm = Vm::new(module, hosts, cfg).map_err(|e| match e {
+            VmInitError::Verify(v) => RuntimeError::Verify(v),
+            other => RuntimeError::Init(other.to_string()),
+        })?;
+        Ok(Runtime { vm, exports })
+    }
+
+    pub fn vm(&self) -> &Vm {
+        &self.vm
+    }
+    pub fn vm_mut(&mut self) -> &mut Vm {
+        &mut self.vm
+    }
 }
