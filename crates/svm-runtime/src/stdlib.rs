@@ -49,3 +49,57 @@ fn int(v: Value) -> Result<i64, Trap> {
     }
 }
 
+/// Install the `env` module:
+///
+/// | import | args | result |
+/// |---|---|---|
+/// | `env.print` / `env.println` | any | nil |
+/// | `env.to_str` | any | string |
+/// | `env.str_byte_at` | string, index | byte as int |
+/// | `env.substr` | string, start, len | string |
+/// | `env.sqrt` / `env.sin` / `env.cos` | number | float |
+/// | `env.pow` | number, number | float |
+/// | `env.clock_ms` | – | milliseconds since instantiation |
+pub fn install_stdlib(reg: &mut HostRegistry, out: Out) {
+    let o = out.clone();
+    reg.register("env", "print", 1, move |heap, a| {
+        let s = format_value(heap, a[0]);
+        write!(o.borrow_mut(), "{s}").map_err(|e| Trap::Host(e.to_string()))?;
+        Ok(Value::Nil)
+    });
+    let o = out;
+    reg.register("env", "println", 1, move |heap, a| {
+        let s = format_value(heap, a[0]);
+        writeln!(o.borrow_mut(), "{s}").map_err(|e| Trap::Host(e.to_string()))?;
+        Ok(Value::Nil)
+    });
+    reg.register("env", "to_str", 1, |heap, a| {
+        let s = format_value(heap, a[0]);
+        Ok(Value::Ref(heap.alloc_str(s)?))
+    });
+    reg.register("env", "str_byte_at", 2, |heap, a| {
+        let s = heap.str(a[0])?;
+        let i = int(a[1])?;
+        match usize::try_from(i).ok().and_then(|i| s.as_bytes().get(i)) {
+            Some(b) => Ok(Value::Int(*b as i64)),
+            None => Err(Trap::OutOfBounds { index: i, len: s.len() }),
+        }
+    });
+    reg.register("env", "substr", 3, |heap, a| {
+        let (start, len) = (int(a[1])?, int(a[2])?);
+        let s = heap.str(a[0])?;
+        let sub = usize::try_from(start)
+            .ok()
+            .zip(usize::try_from(len).ok())
+            .and_then(|(st, l)| s.get(st..st.checked_add(l)?))
+            .ok_or_else(|| Trap::Host(format!("substr({start}, {len}) is not a valid range of a {}-byte string", s.len())))?
+            .to_owned();
+        Ok(Value::Ref(heap.alloc_str(sub)?))
+    });
+    reg.register("env", "sqrt", 1, |_, a| Ok(Value::Float(num(a[0])?.sqrt())));
+    reg.register("env", "sin", 1, |_, a| Ok(Value::Float(num(a[0])?.sin())));
+    reg.register("env", "cos", 1, |_, a| Ok(Value::Float(num(a[0])?.cos())));
+    reg.register("env", "pow", 2, |_, a| Ok(Value::Float(num(a[0])?.powf(num(a[1])?))));
+    let t0 = Instant::now();
+    reg.register("env", "clock_ms", 0, move |_, _| Ok(Value::Int(t0.elapsed().as_millis() as i64)));
+}
