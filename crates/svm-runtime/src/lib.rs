@@ -40,3 +40,23 @@ impl fmt::Display for RuntimeError {
 }
 impl std::error::Error for RuntimeError {}
 
+impl From<VmError> for RuntimeError {
+    fn from(e: VmError) -> Self {
+        RuntimeError::Vm(e)
+    }
+}
+
+/// A loaded, linked, ready-to-run module.
+pub struct Runtime {
+    vm: Vm,
+    exports: HashMap<String, u32>,
+}
+
+impl Runtime {
+    /// Decode, verify, link and instantiate a binary module.
+    pub fn load(bytes: &[u8], registry: &HostRegistry, cfg: VmConfig) -> Result<Runtime, RuntimeError> {
+        let module = Module::decode(bytes).map_err(RuntimeError::Format)?;
+        Runtime::from_module(module, registry, cfg)
+    }
+
+}
