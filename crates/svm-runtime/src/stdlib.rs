@@ -42,3 +42,10 @@ fn num(v: Value) -> Result<f64, Trap> {
     }
 }
 
+fn int(v: Value) -> Result<i64, Trap> {
+    match v {
+        Value::Int(i) => Ok(i),
+        _ => Err(Trap::TypeMismatch("int")),
+    }
+}
+
