@@ -81,4 +81,24 @@ impl Runtime {
     pub fn vm_mut(&mut self) -> &mut Vm {
         &mut self.vm
     }
+    pub fn export_names(&self) -> impl Iterator<Item = &str> {
+        self.exports.keys().map(String::as_str)
+    }
+    pub fn has_export(&self, name: &str) -> bool {
+        self.exports.contains_key(name)
+    }
+
+    /// Call an exported function by name.
+    pub fn call(&mut self, name: &str, args: &[Value]) -> Result<Value, RuntimeError> {
+        let f = *self.exports.get(name).ok_or_else(|| RuntimeError::NoSuchExport(name.to_owned()))?;
+        Ok(self.vm.call(f, args)?)
+    }
+
+    /// Run the module's start function, if it has one.
+    pub fn run_start(&mut self) -> Result<Option<Value>, RuntimeError> {
+        match self.vm.module().start {
+            Some(f) => Ok(Some(self.vm.call(f, &[])?)),
+            None => Ok(None),
+        }
+    }
 }
