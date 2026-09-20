@@ -55,3 +55,49 @@ pub fn split_operands(s: &str) -> Vec<String> {
     out
 }
 
+pub fn parse_int(s: &str) -> Option<i64> {
+    let (neg, body) = match s.strip_prefix('-') {
+        Some(r) => (true, r),
+        None => (false, s),
+    };
+    let mag = if let Some(h) = body.strip_prefix("0x").or_else(|| body.strip_prefix("0X")) {
+        u64::from_str_radix(h, 16).ok()?
+    } else {
+        body.parse::<u64>().ok()?
+    };
+    if neg {
+        0i64.checked_sub_unsigned(mag)
+    } else {
+        i64::try_from(mag).ok()
+    }
+}
+
+pub fn parse_literal(s: &str) -> Result<Const, String> {
+    if let Some(inner) = s.strip_prefix('"') {
+        let inner = inner.strip_suffix('"').ok_or("unterminated string literal")?;
+        let mut out = String::new();
+        let mut it = inner.chars();
+        while let Some(c) = it.next() {
+            if c != '\\' {
+                out.push(c);
+                continue;
+            }
+            out.push(match it.next() {
+                Some('n') => '\n',
+                Some('t') => '\t',
+                Some('r') => '\r',
+                Some('0') => '\0',
+                Some('\\') => '\\',
+                Some('"') => '"',
+                Some(o) => return Err(format!("unknown escape `\\{o}`")),
+                None => return Err("dangling backslash".into()),
+            });
+        }
+        return Ok(Const::Str(out));
+    }
+    if let Some(i) = parse_int(s) {
+        return Ok(Const::Int(i));
+    }
+    s.parse::<f64>().map(Const::Float).map_err(|_| format!("invalid literal `{s}`"))
+}
+
