@@ -101,3 +101,19 @@ pub fn parse_literal(s: &str) -> Result<Const, String> {
     s.parse::<f64>().map(Const::Float).map_err(|_| format!("invalid literal `{s}`"))
 }
 
+pub fn escape(s: &str) -> String {
+    let mut o = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '\n' => o.push_str("\\n"),
+            '\t' => o.push_str("\\t"),
+            '\r' => o.push_str("\\r"),
+            '\0' => o.push_str("\\0"),
+            '\\' => o.push_str("\\\\"),
+            '"' => o.push_str("\\\""),
+            c => o.push(c),
+        }
+    }
+    o.push('"');
+    o
+}
