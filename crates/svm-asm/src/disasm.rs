@@ -69,3 +69,34 @@ pub fn disassemble(m: &Module) -> String {
     o
 }
 
+#[cfg(test)]
+mod tests {
+    use crate::{assemble, disassemble};
+
+    const SRC: &str = r#"
+.import println env.println 1
+.global counter
+.func helper 1 3
+    loadk r1, "a;b\n\"q\""
+    loadk r2, 2.5
+    concat r0, r0, r1
+    ret r0
+.end
+.func main 0 4 export
+    loadi r0, 3
+top:
+    jf r0, out
+    loadi r1, -1
+    add r0, r0, r1
+    setglobal r0, counter
+    jmp top
+out:
+    funcref r1, helper
+    calli r1, 0
+    callh r0, println
+    retnil
+.end
+.start main
+"#;
+
+}
