@@ -17,3 +17,14 @@
 //!
 //! `loadk` takes an inline literal (`42`, `0x2a`, `3.14`, `"text"`); the
 //! assembler builds the constant pool.
+
+mod disasm;
+mod lexer;
+
+pub use disasm::disassemble;
+
+use lexer::{parse_int, split_operands, strip_comment};
+use std::collections::HashMap;
+use std::fmt;
+use svm_bytecode::{Const, Export, Format, Function, Import, Instr, Module, Op};
+
