@@ -99,4 +99,25 @@ out:
 .start main
 "#;
 
+    #[test]
+    fn disassembly_reassembles_to_identical_module() {
+        let m = assemble(SRC).unwrap();
+        let text = disassemble(&m);
+        let m2 = assemble(&text).unwrap_or_else(|e| panic!("{e}\n{text}"));
+        assert_eq!(m.functions, m2.functions);
+        assert_eq!(m.consts, m2.consts);
+        assert_eq!(m.exports, m2.exports);
+        assert_eq!(m.start, m2.start);
+    }
+
+    #[test]
+    fn errors_carry_line_numbers() {
+        let err = assemble(".func f 0 2\n  bogus r0\n.end").unwrap_err();
+        assert_eq!(err.line, 2);
+        assert!(assemble(".func f 0 2\n  jmp nowhere\n.end").is_err());
+        assert!(assemble(".func f 0 2\n  move r0\n.end").is_err());
+        assert!(assemble(".func f 0 2\n  loadi r0, 70000\n.end").is_err());
+        assert!(assemble(".func f 0 2\n  retnil").is_err());
+        assert!(assemble("  retnil").is_err());
+    }
 }
