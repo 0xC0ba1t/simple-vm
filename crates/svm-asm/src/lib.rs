@@ -62,4 +62,19 @@ struct Builder {
 }
 
 impl Builder {
+    fn constant(&mut self, line: usize, lit: &str) -> Result<u16, AsmError> {
+        let c = lexer::parse_literal(lit).map_err(|m| AsmError { line, msg: m })?;
+        let idx = match self.consts.iter().position(|x| match (x, &c) {
+            (Const::Float(a), Const::Float(b)) => a.to_bits() == b.to_bits(),
+            _ => *x == c,
+        }) {
+            Some(i) => i,
+            None => {
+                self.consts.push(c);
+                self.consts.len() - 1
+            }
+        };
+        u16::try_from(idx).or_else(|_| e(line, "constant pool is full (65536 entries)"))
+    }
 }
+
