@@ -1,0 +1,28 @@
+; Recursive Fibonacci. Calling convention: args sit in consecutive registers
+; starting at the call register; the callee's r0 *is* that register, and the
+; result lands there too. Registers below the call register survive the call.
+.import println env.println 1
+
+.func fib 1 4 export
+    loadi r1, 2
+    lt    r2, r0, r1        ; n < 2 ?
+    jf    r2, recurse
+    ret   r0
+recurse:
+    loadi r1, 1
+    sub   r2, r0, r1
+    call  r2, fib           ; r2 = fib(n-1)
+    loadi r1, 2
+    sub   r3, r0, r1
+    call  r3, fib           ; r3 = fib(n-2)
+    add   r2, r2, r3
+    ret   r2
+.end
+
+.func main 0 2 export
+    loadi r0, 25
+    call  r0, fib
+    callh r0, println
+    retnil
+.end
+.start main
