@@ -1,0 +1,45 @@
+; Sieve of Eratosthenes on a heap array: counts primes below 100.
+.import println env.println 1
+
+.func count_primes 1 8 export
+    ; r0=n r1=sieve r2=i r3=count r4=tmp r5=zero r6=one r7=j
+    newarray r1, r0
+    loadi r5, 0
+    loadi r6, 1
+    loadi r2, 2
+init:
+    lt    r4, r2, r0
+    jf    r4, scan
+    arrset r1, r2, r6       ; sieve[i] = 1
+    add   r2, r2, r6
+    jmp   init
+scan:
+    loadi r2, 2
+    loadi r3, 0
+outer:
+    lt    r4, r2, r0
+    jf    r4, done
+    arrget r4, r1, r2
+    jf    r4, next          ; composite
+    add   r3, r3, r6
+    mul   r7, r2, r2
+inner:
+    lt    r4, r7, r0
+    jf    r4, next
+    arrset r1, r7, r5       ; sieve[j] = 0
+    add   r7, r7, r2
+    jmp   inner
+next:
+    add   r2, r2, r6
+    jmp   outer
+done:
+    ret   r3
+.end
+
+.func main 0 2 export
+    loadi r0, 100
+    call  r0, count_primes
+    callh r0, println
+    retnil
+.end
+.start main
