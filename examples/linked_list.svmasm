@@ -1,0 +1,31 @@
+; Builds a 1000-element singly linked list out of 2-field records, sums it.
+.import println env.println 1
+
+.func main 0 8 export
+    loadnil r0                 ; head
+    loadi r1, 1                ; i
+    loadi r2, 1000             ; n
+    loadi r3, 1
+build:
+    le    r4, r1, r2
+    jf    r4, sum
+    newobj r5, 2
+    setfield r5, r1, 0         ; node.value = i
+    setfield r5, r0, 1         ; node.next  = head
+    move  r0, r5
+    add   r1, r1, r3
+    jmp   build
+sum:
+    loadi r6, 0
+walk:
+    isnil r4, r0
+    jt    r4, fin
+    getfield r5, r0, 0
+    add   r6, r6, r5
+    getfield r0, r0, 1
+    jmp   walk
+fin:
+    callh r6, println
+    retnil
+.end
+.start main
