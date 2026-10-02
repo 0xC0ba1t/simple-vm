@@ -1,0 +1,17 @@
+; Strings, constants, host calls.
+.import println env.println 1
+.import to_str  env.to_str 1
+
+.func main 0 6 export
+    loadk r0, "Hello, "
+    loadk r1, "VM!"
+    concat r2, r0, r1
+    callh r2, println
+    loadi r3, 42
+    callh r3, to_str          ; r3 = "42"
+    loadk r4, "the answer is "
+    concat r4, r4, r3
+    callh r4, println
+    retnil
+.end
+.start main
