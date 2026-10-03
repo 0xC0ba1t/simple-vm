@@ -44,3 +44,20 @@ fn fibonacci() {
     assert_eq!(rt.call("fib", &[Value::Int(0)]).unwrap(), Value::Int(0));
 }
 
+#[test]
+fn sieve() {
+    assert_eq!(run_main(example!("sieve.svmasm")), "25\n");
+    let (mut rt, _) = load(example!("sieve.svmasm"), VmConfig::default());
+    assert_eq!(rt.call("count_primes", &[Value::Int(1000)]).unwrap(), Value::Int(168));
+}
+
+#[test]
+fn strings_and_host_calls() {
+    assert_eq!(run_main(example!("strings.svmasm")), "Hello, VM!\nthe answer is 42\n");
+}
+
+#[test]
+fn records_and_linked_lists() {
+    assert_eq!(run_main(example!("linked_list.svmasm")), "500500\n");
+}
+
