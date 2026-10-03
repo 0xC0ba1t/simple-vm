@@ -1,0 +1,21 @@
+; Allocates 200,000 short-lived 100-slot arrays (~320 MB in total). Run it
+; with a small heap limit (svm run --heap-limit 4000000 examples/gc_stress.svmasm)
+; to watch the collector keep the live set tiny.
+.import println env.println 1
+
+.func main 0 6 export
+    loadi r0, 0
+    loadk r1, 200000
+    loadi r2, 100
+    loadi r3, 1
+loop:
+    lt    r4, r0, r1
+    jf    r4, end
+    newarray r5, r2
+    add   r0, r0, r3
+    jmp   loop
+end:
+    callh r0, println
+    retnil
+.end
+.start main
