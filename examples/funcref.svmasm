@@ -1,0 +1,27 @@
+; First-class functions: apply_twice(f, x) = f(f(x)).
+; calli: callee funcref in ra, args in ra+1.., result in ra.
+.import println env.println 1
+
+.func double 1 1
+    add r0, r0, r0
+    ret r0
+.end
+
+.func apply_twice 2 6 export
+    move r2, r0
+    move r3, r1
+    calli r2, 1               ; r2 = f(x)
+    move r4, r0
+    move r5, r2
+    calli r4, 1               ; r4 = f(f(x))
+    ret r4
+.end
+
+.func main 0 2 export
+    funcref r0, double
+    loadi r1, 5
+    call  r0, apply_twice
+    callh r0, println
+    retnil
+.end
+.start main
