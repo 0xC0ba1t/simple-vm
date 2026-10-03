@@ -7,3 +7,6 @@ edition.workspace = true
 svm-bytecode = { path = "../svm-bytecode" }
 svm-memory = { path = "../svm-memory" }
 svm-core = { path = "../svm-core" }
+
+[dev-dependencies]
+svm-asm = { path = "../svm-asm" }
