@@ -22,3 +22,25 @@ fn load(src: &str, cfg: VmConfig) -> (Runtime, CaptureBuffer) {
     (Runtime::from_module(m, &reg, cfg).unwrap(), out)
 }
 
+fn run_main(src: &str) -> String {
+    let (mut rt, out) = load(src, VmConfig::default());
+    rt.call("main", &[]).unwrap();
+    out.contents()
+}
+
+fn trap_of(src: &str, cfg: VmConfig) -> Trap {
+    let (mut rt, _) = load(src, cfg);
+    match rt.call("main", &[]) {
+        Err(RuntimeError::Vm(e)) => e.trap,
+        other => panic!("expected a trap, got {other:?}"),
+    }
+}
+
+#[test]
+fn fibonacci() {
+    assert_eq!(run_main(example!("fib.svmasm")), "75025\n");
+    let (mut rt, _) = load(example!("fib.svmasm"), VmConfig::default());
+    assert_eq!(rt.call("fib", &[Value::Int(20)]).unwrap(), Value::Int(6765));
+    assert_eq!(rt.call("fib", &[Value::Int(0)]).unwrap(), Value::Int(0));
+}
+
