@@ -97,3 +97,22 @@ fn unreachable_heap_without_limit_pressure_is_not_collected_needlessly() {
     assert_eq!(rt.vm().heap().stats().collections, 0);
 }
 
+#[test]
+fn live_data_beyond_limit_is_out_of_memory() {
+    let src = r#"
+.func main 0 4 export
+    loadk r1, 100000
+    loadi r2, 1000
+    loadnil r0
+    newarray r0, r2       ; first array is cheap
+loop:
+    newarray r3, r1       ; ~1.6MB each, keep chaining so everything stays live
+    arrset r3, r2, r0     ; (index 1000 is in range)
+    move r0, r3
+    jmp loop
+.end
+"#;
+    let cfg = VmConfig { heap: HeapConfig { initial_threshold: 100_000, limit: 20_000_000 }, ..VmConfig::default() };
+    assert_eq!(trap_of(src, cfg), Trap::OutOfMemory);
+}
+
