@@ -149,3 +149,20 @@ fn infinite_recursion_overflows_instead_of_crashing() {
     assert_eq!(trap_of(src, VmConfig::default()), Trap::StackOverflow);
 }
 
+#[test]
+fn fuel_stops_infinite_loops() {
+    let src = ".func main 0 1 export\nl:\n jmp l\n.end";
+    let cfg = VmConfig { fuel: Some(10_000), ..VmConfig::default() };
+    assert_eq!(trap_of(src, cfg), Trap::FuelExhausted);
+}
+
+#[test]
+fn traps_carry_a_backtrace() {
+    let src = ".func bad 0 3\n loadi r0, 1\n loadi r1, 0\n div r2, r0, r1\n ret r2\n.end\n.func main 0 1 export\n call r0, bad\n retnil\n.end";
+    let (mut rt, _) = load(src, VmConfig::default());
+    let Err(RuntimeError::Vm(e)) = rt.call("main", &[]) else { panic!() };
+    assert_eq!(e.trace.len(), 2);
+    assert_eq!((e.trace[0].function.as_str(), e.trace[0].pc), ("bad", 2));
+    assert_eq!((e.trace[1].function.as_str(), e.trace[1].pc), ("main", 0));
+}
+
