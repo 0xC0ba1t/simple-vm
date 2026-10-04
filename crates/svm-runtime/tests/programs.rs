@@ -166,3 +166,27 @@ fn traps_carry_a_backtrace() {
     assert_eq!((e.trace[1].function.as_str(), e.trace[1].pc), ("main", 0));
 }
 
+#[test]
+fn byte_buffers_and_globals() {
+    let src = r#"
+.import println env.println 1
+.global total
+.func main 0 6 export
+    loadi r0, 4
+    newbytes r1, r0
+    loadi r2, 2
+    loadi r3, 300            ; stored modulo 256
+    byteset r1, r2, r3
+    byteget r4, r1, r2       ; 44
+    len r5, r1               ; 4
+    add r4, r4, r5
+    setglobal r4, total
+    loadnil r4
+    getglobal r4, total
+    callh r4, println
+    retnil
+.end
+"#;
+    assert_eq!(run_main(src), "48\n");
+}
+
