@@ -116,3 +116,36 @@ loop:
     assert_eq!(trap_of(src, cfg), Trap::OutOfMemory);
 }
 
+#[test]
+fn traps() {
+    let div = ".func main 0 3 export\n loadi r0, 1\n loadi r1, 0\n div r2, r0, r1\n retnil\n.end";
+    assert_eq!(trap_of(div, VmConfig::default()), Trap::DivideByZero);
+
+    let ty = ".func main 0 3 export\n loadi r0, 1\n loadk r1, \"s\"\n add r2, r0, r1\n retnil\n.end";
+    assert!(matches!(trap_of(ty, VmConfig::default()), Trap::TypeMismatch(_)));
+
+    let oob = ".func main 0 3 export\n loadi r0, 3\n newarray r1, r0\n loadi r2, 3\n arrget r2, r1, r2\n retnil\n.end";
+    assert_eq!(trap_of(oob, VmConfig::default()), Trap::OutOfBounds { index: 3, len: 3 });
+
+    let neg = ".func main 0 3 export\n loadi r0, -1\n newarray r1, r0\n retnil\n.end";
+    assert_eq!(trap_of(neg, VmConfig::default()), Trap::NegativeSize);
+
+    let unr = ".func main 0 1 export\n unreachable\n.end";
+    assert_eq!(trap_of(unr, VmConfig::default()), Trap::Unreachable);
+
+    let field = ".func main 0 2 export\n newobj r0, 2\n getfield r1, r0, 2\n retnil\n.end";
+    assert_eq!(trap_of(field, VmConfig::default()), Trap::OutOfBounds { index: 2, len: 2 });
+
+    let bad_ind = ".func main 0 3 export\n loadi r0, 1\n calli r0, 0\n retnil\n.end";
+    assert!(matches!(trap_of(bad_ind, VmConfig::default()), Trap::TypeMismatch(_)));
+
+    let arity = ".func one 1 1\n ret r0\n.end\n.func main 0 3 export\n funcref r0, one\n calli r0, 0\n retnil\n.end";
+    assert!(matches!(trap_of(arity, VmConfig::default()), Trap::InvalidCall(_)));
+}
+
+#[test]
+fn infinite_recursion_overflows_instead_of_crashing() {
+    let src = ".func f 0 4\n call r0, f\n ret r0\n.end\n.func main 0 1 export\n call r0, f\n retnil\n.end";
+    assert_eq!(trap_of(src, VmConfig::default()), Trap::StackOverflow);
+}
+
