@@ -61,3 +61,22 @@ fn records_and_linked_lists() {
     assert_eq!(run_main(example!("linked_list.svmasm")), "500500\n");
 }
 
+#[test]
+fn first_class_functions() {
+    assert_eq!(run_main(example!("funcref.svmasm")), "20\n");
+}
+
+#[test]
+fn gc_reclaims_garbage_under_a_tight_heap_limit() {
+    let cfg = VmConfig {
+        heap: HeapConfig { initial_threshold: 100_000, limit: 2_000_000 },
+        ..VmConfig::default()
+    };
+    let (mut rt, out) = load(example!("gc_stress.svmasm"), cfg);
+    rt.run_start().unwrap();
+    assert_eq!(out.contents(), "200000\n");
+    let stats = rt.vm().heap().stats();
+    assert!(stats.collections > 100, "expected many collections, got {}", stats.collections);
+    assert!(rt.vm().heap().used_bytes() < 2_000_000);
+}
+
