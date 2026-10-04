@@ -190,3 +190,22 @@ fn byte_buffers_and_globals() {
     assert_eq!(run_main(src), "48\n");
 }
 
+#[test]
+fn float_math_and_conversions() {
+    let src = r#"
+.import println env.println 1
+.func main 0 4 export
+    loadk r0, 1.5
+    loadk r1, 2.0
+    fmul r2, r0, r1
+    callh r2, println
+    loadi r3, 7
+    i2f r3, r3
+    fdiv r3, r3, r1
+    callh r3, println
+    retnil
+.end
+"#;
+    assert_eq!(run_main(src), "3.0\n3.5\n");
+}
+
