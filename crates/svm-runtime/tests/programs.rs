@@ -80,3 +80,20 @@ fn gc_reclaims_garbage_under_a_tight_heap_limit() {
     assert!(rt.vm().heap().used_bytes() < 2_000_000);
 }
 
+#[test]
+fn gc_keeps_reachable_data_alive() {
+    // The linked list must survive many collections while it is built.
+    let cfg = VmConfig { heap: HeapConfig { initial_threshold: 1_000, limit: 10_000_000 }, ..VmConfig::default() };
+    let (mut rt, out) = load(example!("linked_list.svmasm"), cfg);
+    rt.run_start().unwrap();
+    assert_eq!(out.contents(), "500500\n");
+    assert!(rt.vm().heap().stats().collections > 3);
+}
+
+#[test]
+fn unreachable_heap_without_limit_pressure_is_not_collected_needlessly() {
+    let (mut rt, _) = load(example!("linked_list.svmasm"), VmConfig::default());
+    rt.run_start().unwrap();
+    assert_eq!(rt.vm().heap().stats().collections, 0);
+}
+
