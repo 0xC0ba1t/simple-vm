@@ -253,3 +253,20 @@ fn linking_errors() {
     assert!(msg.contains("parameters"));
 }
 
+#[test]
+fn verifier_rejects_hostile_modules_before_execution() {
+    use svm_bytecode::{Function, Instr, Module, Op};
+    let (reg, _) = registry();
+    let m = Module {
+        functions: vec![Function {
+            name: "main".into(),
+            nparams: 0,
+            nregs: 1,
+            code: vec![Instr::abc(Op::Move, 0, 200, 0), Instr::abc(Op::RetNil, 0, 0, 0)],
+        }],
+        ..Default::default()
+    };
+    assert!(matches!(Runtime::from_module(m, &reg, VmConfig::default()), Err(RuntimeError::Verify(_))));
+    assert!(matches!(Runtime::load(b"garbage", &reg, VmConfig::default()), Err(RuntimeError::Format(_))));
+}
+
