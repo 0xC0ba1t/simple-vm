@@ -270,3 +270,30 @@ fn verifier_rejects_hostile_modules_before_execution() {
     assert!(matches!(Runtime::load(b"garbage", &reg, VmConfig::default()), Err(RuntimeError::Format(_))));
 }
 
+#[test]
+fn custom_host_functions() {
+    let mut reg = HostRegistry::new();
+    reg.register("math", "add3", 3, |_, a| match (a[0], a[1], a[2]) {
+        (Value::Int(x), Value::Int(y), Value::Int(z)) => Ok(Value::Int(x + y + z)),
+        _ => Err(Trap::Host("ints only".into())),
+    });
+    let src = r#"
+.import add3 math.add3 3
+.func main 0 3 export
+    loadi r0, 1
+    loadi r1, 2
+    loadi r2, 3
+    callh r0, add3
+    ret r0
+.end
+"#;
+    let mut rt = Runtime::from_module(assemble(src).unwrap(), &reg, VmConfig::default()).unwrap();
+    assert_eq!(rt.call("main", &[]).unwrap(), Value::Int(6));
+}
+
+#[test]
+fn call_argument_checking() {
+    let (mut rt, _) = load(example!("fib.svmasm"), VmConfig::default());
+    assert!(matches!(rt.call("fib", &[]), Err(RuntimeError::Vm(_))));
+    assert!(matches!(rt.call("missing", &[]), Err(RuntimeError::NoSuchExport(_))));
+}
