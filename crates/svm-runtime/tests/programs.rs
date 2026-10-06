@@ -209,3 +209,22 @@ fn float_math_and_conversions() {
     assert_eq!(run_main(src), "3.0\n3.5\n");
 }
 
+#[test]
+fn string_equality_is_by_content() {
+    let src = r#"
+.import println env.println 1
+.func main 0 5 export
+    loadk r0, "ab"
+    loadk r1, "a"
+    loadk r2, "b"
+    concat r1, r1, r2
+    eq r3, r0, r1
+    callh r3, println
+    ne r4, r0, r1
+    callh r4, println
+    retnil
+.end
+"#;
+    assert_eq!(run_main(src), "1\n0\n");
+}
+
