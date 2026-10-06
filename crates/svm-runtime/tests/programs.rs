@@ -228,3 +228,28 @@ fn string_equality_is_by_content() {
     assert_eq!(run_main(src), "1\n0\n");
 }
 
+#[test]
+fn binary_roundtrip_runs_identically() {
+    let m = assemble(example!("fib.svmasm")).unwrap();
+    let bytes = m.encode();
+    let (reg, out) = registry();
+    let mut rt = Runtime::load(&bytes, &reg, VmConfig::default()).unwrap();
+    rt.run_start().unwrap();
+    assert_eq!(out.contents(), "75025\n");
+
+    // and via the disassembler
+    let text = disassemble(&m);
+    assert_eq!(run_main(&text), "75025\n");
+}
+
+#[test]
+fn linking_errors() {
+    let (reg, _) = registry();
+    let m = assemble(".import nope env.does_not_exist 1\n.func main 0 1 export\n retnil\n.end").unwrap();
+    assert!(matches!(Runtime::from_module(m, &reg, VmConfig::default()), Err(RuntimeError::Link(_))));
+
+    let m = assemble(".import p env.println 2\n.func main 0 3 export\n retnil\n.end").unwrap();
+    let Err(RuntimeError::Link(msg)) = Runtime::from_module(m, &reg, VmConfig::default()) else { panic!() };
+    assert!(msg.contains("parameters"));
+}
+
