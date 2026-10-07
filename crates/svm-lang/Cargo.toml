@@ -1,0 +1,7 @@
+[package]
+name = "svm-lang"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+svm-bytecode = { path = "../svm-bytecode" }

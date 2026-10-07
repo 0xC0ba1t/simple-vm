@@ -6,6 +6,7 @@ members = [
     "crates/svm-core",
     "crates/svm-runtime",
     "crates/svm-asm",
+    "crates/svm-lang",
 ]
 
 [workspace.package]
