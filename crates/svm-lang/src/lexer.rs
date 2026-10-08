@@ -73,3 +73,27 @@ pub struct Token {
     pub pos: Pos,
 }
 
+fn keyword(s: &str) -> Option<Tok> {
+    Some(match s {
+        "fn" => Tok::Fn,
+        "pub" => Tok::Pub,
+        "extern" => Tok::Extern,
+        "struct" => Tok::Struct,
+        "let" => Tok::Let,
+        "global" => Tok::Global,
+        "if" => Tok::If,
+        "else" => Tok::Else,
+        "while" => Tok::While,
+        "for" => Tok::For,
+        "in" => Tok::In,
+        "return" => Tok::Return,
+        "break" => Tok::Break,
+        "continue" => Tok::Continue,
+        "true" => Tok::True,
+        "false" => Tok::False,
+        "nil" => Tok::Nil,
+        "as" => Tok::As,
+        _ => return None,
+    })
+}
+
