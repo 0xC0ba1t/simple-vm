@@ -289,3 +289,33 @@ pub fn lex(src: &str) -> Result<Vec<Token>, CompileError> {
     Ok(out)
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn toks(s: &str) -> Vec<Tok> {
+        lex(s).unwrap().into_iter().map(|t| t.tok).collect()
+    }
+
+    #[test]
+    fn numbers_and_ranges() {
+        assert_eq!(toks("1..5"), vec![Tok::Int(1), Tok::DotDot, Tok::Int(5), Tok::Eof]);
+        assert_eq!(toks("2.5e3 0xff 1_000"), vec![Tok::Float(2500.0), Tok::Int(255), Tok::Int(1000), Tok::Eof]);
+    }
+
+    #[test]
+    fn strings_comments_and_operators() {
+        assert_eq!(
+            toks("\"a\\n\" // hi\n/* x */ <= >> ->"),
+            vec![Tok::Str("a\n".into()), Tok::Le, Tok::Shr, Tok::Arrow, Tok::Eof]
+        );
+    }
+
+    #[test]
+    fn errors_have_positions() {
+        let e = lex("let x = \"abc").unwrap_err();
+        assert_eq!((e.pos.line, e.pos.col), (1, 9));
+        assert!(lex("a $ b").is_err());
+        assert!(lex("/* open").is_err());
+    }
+}
