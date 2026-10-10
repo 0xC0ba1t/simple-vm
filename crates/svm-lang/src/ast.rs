@@ -95,3 +95,40 @@ pub enum ExprKind {
     Cast(Box<Expr>, Ty),
 }
 
+pub type Block = Vec<Stmt>;
+
+#[derive(Debug, Clone)]
+pub struct Stmt {
+    pub kind: StmtKind,
+    pub pos: Pos,
+}
+
+#[derive(Debug, Clone)]
+pub enum StmtKind {
+    Let(String, Option<Ty>, Expr),
+    Assign(Expr, Expr),
+    Expr(Expr),
+    If(Expr, Block, Option<Block>),
+    While(Expr, Block),
+    /// `for name in start..end { }` (end exclusive)
+    For(String, Expr, Expr, Block),
+    Return(Option<Expr>),
+    Break,
+    Continue,
+    Block(Block),
+}
+
+#[derive(Debug, Clone)]
+pub struct Param {
+    pub name: String,
+    pub ty: Ty,
+    pub pos: Pos,
+}
+
+#[derive(Debug, Clone)]
+pub enum Item {
+    Fn { name: String, params: Vec<Param>, ret: Ty, body: Block, public: bool, pos: Pos },
+    Extern { module: String, name: String, params: Vec<Param>, ret: Ty, pos: Pos },
+    Struct { name: String, fields: Vec<Param>, pos: Pos },
+    Global { name: String, ty: Ty, init: Expr, pos: Pos },
+}
