@@ -91,3 +91,33 @@ fn token_text(t: &Tok) -> &'static str {
     }
 }
 
+impl Parser {
+    fn peek(&self) -> &Tok {
+        &self.toks[self.i].tok
+    }
+    fn pos(&self) -> Pos {
+        self.toks[self.i].pos
+    }
+    fn bump(&mut self) -> Token {
+        let t = self.toks[self.i].clone();
+        if self.i < self.toks.len() - 1 {
+            self.i += 1;
+        }
+        t
+    }
+    fn eat(&mut self, t: &Tok) -> bool {
+        if self.peek() == t {
+            self.bump();
+            true
+        } else {
+            false
+        }
+    }
+    fn expect(&mut self, t: Tok, what: &str) -> R<Pos> {
+        if self.peek() == &t {
+            Ok(self.bump().pos)
+        } else {
+            Err(CompileError::new(self.pos(), format!("expected {what}, found {}", describe(self.peek()))))
+        }
+    }
+}
