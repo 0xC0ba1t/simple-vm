@@ -120,4 +120,75 @@ impl Parser {
             Err(CompileError::new(self.pos(), format!("expected {what}, found {}", describe(self.peek()))))
         }
     }
+    fn ident(&mut self, what: &str) -> R<(String, Pos)> {
+        match self.peek().clone() {
+            Tok::Ident(s) => {
+                let p = self.bump().pos;
+                Ok((s, p))
+            }
+            _ => Err(CompileError::new(self.pos(), format!("expected {what}, found {}", describe(self.peek())))),
+        }
+    }
+
+    // ------------------------------------------------------------ items
+
+    fn item(&mut self) -> R<Item> {
+        let pos = self.pos();
+        match self.peek() {
+            Tok::Pub | Tok::Fn => {
+                let public = self.eat(&Tok::Pub);
+                self.expect(Tok::Fn, "`fn`")?;
+                let (name, _) = self.ident("a function name")?;
+                let params = self.params()?;
+                let ret = self.ret_type()?;
+                let body = self.block()?;
+                Ok(Item::Fn { name, params, ret, body, public, pos })
+            }
+            Tok::Extern => {
+                self.bump();
+                let module = match self.bump().tok {
+                    Tok::Str(s) => s,
+                    _ => return Err(CompileError::new(pos, "expected a module name string after `extern`")),
+                };
+                self.expect(Tok::Fn, "`fn`")?;
+                let (name, _) = self.ident("a function name")?;
+                let params = self.params()?;
+                let ret = self.ret_type()?;
+                self.expect(Tok::Semi, "`;`")?;
+                Ok(Item::Extern { module, name, params, ret, pos })
+            }
+            Tok::Struct => {
+                self.bump();
+                let (name, _) = self.ident("a struct name")?;
+                self.expect(Tok::LBrace, "`{`")?;
+                let mut fields = Vec::new();
+                while self.peek() != &Tok::RBrace {
+                    let (fname, fpos) = self.ident("a field name")?;
+                    self.expect(Tok::Colon, "`:`")?;
+                    let ty = self.ty()?;
+                    fields.push(Param { name: fname, ty, pos: fpos });
+                    if !self.eat(&Tok::Comma) {
+                        break;
+                    }
+                }
+                self.expect(Tok::RBrace, "`}`")?;
+                Ok(Item::Struct { name, fields, pos })
+            }
+            Tok::Global => {
+                self.bump();
+                let (name, _) = self.ident("a global name")?;
+                self.expect(Tok::Colon, "`:` (globals need a type)")?;
+                let ty = self.ty()?;
+                self.expect(Tok::Assign, "`=`")?;
+                let init = self.expr()?;
+                self.expect(Tok::Semi, "`;`")?;
+                Ok(Item::Global { name, ty, init, pos })
+            }
+            other => Err(CompileError::new(
+                pos,
+                format!("expected `fn`, `struct`, `global` or `extern`, found {}", describe(other)),
+            )),
+        }
+    }
+
 }
