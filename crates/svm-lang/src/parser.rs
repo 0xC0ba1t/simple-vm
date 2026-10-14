@@ -191,4 +191,63 @@ impl Parser {
         }
     }
 
+    fn params(&mut self) -> R<Vec<Param>> {
+        self.expect(Tok::LParen, "`(`")?;
+        let mut ps = Vec::new();
+        while self.peek() != &Tok::RParen {
+            let (name, pos) = self.ident("a parameter name")?;
+            self.expect(Tok::Colon, "`:`")?;
+            let ty = self.ty()?;
+            ps.push(Param { name, ty, pos });
+            if !self.eat(&Tok::Comma) {
+                break;
+            }
+        }
+        self.expect(Tok::RParen, "`)`")?;
+        Ok(ps)
+    }
+
+    fn ret_type(&mut self) -> R<Ty> {
+        if self.eat(&Tok::Arrow) {
+            self.ty()
+        } else {
+            Ok(Ty::Void)
+        }
+    }
+
+    fn ty(&mut self) -> R<Ty> {
+        if self.eat(&Tok::LBracket) {
+            let t = self.ty()?;
+            self.expect(Tok::RBracket, "`]`")?;
+            return Ok(Ty::Array(Box::new(t)));
+        }
+        let (n, _) = self.ident("a type")?;
+        Ok(match n.as_str() {
+            "int" => Ty::Int,
+            "float" => Ty::Float,
+            "bool" => Ty::Bool,
+            "str" => Ty::Str,
+            "bytes" => Ty::Bytes,
+            "any" => Ty::Any,
+            _ => Ty::Struct(n),
+        })
+    }
+
+    // ------------------------------------------------------------ statements
+
+    fn block(&mut self) -> R<Block> {
+        self.expect(Tok::LBrace, "`{`")?;
+        let saved = std::mem::replace(&mut self.no_struct, false);
+        let mut stmts = Vec::new();
+        while self.peek() != &Tok::RBrace {
+            if self.peek() == &Tok::Eof {
+                return Err(CompileError::new(self.pos(), "unexpected end of file, missing `}`"));
+            }
+            stmts.push(self.stmt()?);
+        }
+        self.bump();
+        self.no_struct = saved;
+        Ok(stmts)
+    }
+
 }
