@@ -250,4 +250,94 @@ impl Parser {
         Ok(stmts)
     }
 
+    fn cond_expr(&mut self) -> R<Expr> {
+        let saved = std::mem::replace(&mut self.no_struct, true);
+        let e = self.expr();
+        self.no_struct = saved;
+        e
+    }
+
+    fn stmt(&mut self) -> R<Stmt> {
+        let pos = self.pos();
+        let kind = match self.peek() {
+            Tok::Let => {
+                self.bump();
+                let (name, _) = self.ident("a variable name")?;
+                let ty = if self.eat(&Tok::Colon) { Some(self.ty()?) } else { None };
+                self.expect(Tok::Assign, "`=`")?;
+                let init = self.expr()?;
+                self.expect(Tok::Semi, "`;`")?;
+                StmtKind::Let(name, ty, init)
+            }
+            Tok::If => return self.if_stmt(),
+            Tok::While => {
+                self.bump();
+                let c = self.cond_expr()?;
+                StmtKind::While(c, self.block()?)
+            }
+            Tok::For => {
+                self.bump();
+                let (name, _) = self.ident("a loop variable")?;
+                self.expect(Tok::In, "`in`")?;
+                let saved = std::mem::replace(&mut self.no_struct, true);
+                let a = self.expr();
+                let a = match a {
+                    Ok(a) => a,
+                    Err(e) => {
+                        self.no_struct = saved;
+                        return Err(e);
+                    }
+                };
+                let r = self.expect(Tok::DotDot, "`..`");
+                let b = if r.is_ok() { self.expr() } else { Err(r.unwrap_err()) };
+                self.no_struct = saved;
+                StmtKind::For(name, a, b?, self.block()?)
+            }
+            Tok::Return => {
+                self.bump();
+                let v = if self.peek() == &Tok::Semi { None } else { Some(self.expr()?) };
+                self.expect(Tok::Semi, "`;`")?;
+                StmtKind::Return(v)
+            }
+            Tok::Break => {
+                self.bump();
+                self.expect(Tok::Semi, "`;`")?;
+                StmtKind::Break
+            }
+            Tok::Continue => {
+                self.bump();
+                self.expect(Tok::Semi, "`;`")?;
+                StmtKind::Continue
+            }
+            Tok::LBrace => StmtKind::Block(self.block()?),
+            _ => {
+                let lhs = self.expr()?;
+                let op = match self.peek() {
+                    Tok::Assign => None,
+                    Tok::PlusEq => Some(BinOp::Add),
+                    Tok::MinusEq => Some(BinOp::Sub),
+                    Tok::StarEq => Some(BinOp::Mul),
+                    Tok::SlashEq => Some(BinOp::Div),
+                    Tok::PercentEq => Some(BinOp::Rem),
+                    _ => {
+                        self.expect(Tok::Semi, "`;`")?;
+                        return Ok(Stmt { kind: StmtKind::Expr(lhs), pos });
+                    }
+                };
+                let opos = self.bump().pos;
+                let rhs = self.expr()?;
+                self.expect(Tok::Semi, "`;`")?;
+                let rhs = match op {
+                    None => rhs,
+                    Some(op) => Expr {
+                        kind: ExprKind::Binary(op, Box::new(lhs.clone()), Box::new(rhs)),
+                        pos: opos,
+                    },
+                };
+                StmtKind::Assign(lhs, rhs)
+            }
+        };
+        Ok(Stmt { kind, pos })
+    }
+
 }
