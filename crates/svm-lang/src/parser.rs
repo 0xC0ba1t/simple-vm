@@ -340,4 +340,51 @@ impl Parser {
         Ok(Stmt { kind, pos })
     }
 
+    fn if_stmt(&mut self) -> R<Stmt> {
+        let pos = self.pos();
+        self.expect(Tok::If, "`if`")?;
+        let c = self.cond_expr()?;
+        let then = self.block()?;
+        let els = if self.eat(&Tok::Else) {
+            if self.peek() == &Tok::If {
+                Some(vec![self.if_stmt()?])
+            } else {
+                Some(self.block()?)
+            }
+        } else {
+            None
+        };
+        Ok(Stmt { kind: StmtKind::If(c, then, els), pos })
+    }
+
+    // ------------------------------------------------------------ expressions
+
+    pub fn expr(&mut self) -> R<Expr> {
+        self.binary(0)
+    }
+
+    fn bin_op(t: &Tok) -> Option<(BinOp, u8)> {
+        Some(match t {
+            Tok::OrOr => (BinOp::Or, 1),
+            Tok::AndAnd => (BinOp::And, 2),
+            Tok::EqEq => (BinOp::Eq, 3),
+            Tok::NotEq => (BinOp::Ne, 3),
+            Tok::Lt => (BinOp::Lt, 4),
+            Tok::Le => (BinOp::Le, 4),
+            Tok::Gt => (BinOp::Gt, 4),
+            Tok::Ge => (BinOp::Ge, 4),
+            Tok::Pipe => (BinOp::BitOr, 5),
+            Tok::Caret => (BinOp::BitXor, 6),
+            Tok::Amp => (BinOp::BitAnd, 7),
+            Tok::Shl => (BinOp::Shl, 8),
+            Tok::Shr => (BinOp::Shr, 8),
+            Tok::Plus => (BinOp::Add, 9),
+            Tok::Minus => (BinOp::Sub, 9),
+            Tok::Star => (BinOp::Mul, 10),
+            Tok::Slash => (BinOp::Div, 10),
+            Tok::Percent => (BinOp::Rem, 10),
+            _ => return None,
+        })
+    }
+
 }
