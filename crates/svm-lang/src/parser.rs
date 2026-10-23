@@ -387,4 +387,48 @@ impl Parser {
         })
     }
 
+    fn binary(&mut self, min_prec: u8) -> R<Expr> {
+        let mut lhs = self.cast()?;
+        while let Some((op, prec)) = Self::bin_op(self.peek()) {
+            if prec <= min_prec {
+                break;
+            }
+            let pos = self.bump().pos;
+            let rhs = self.binary(prec)?;
+            lhs = Expr { kind: ExprKind::Binary(op, Box::new(lhs), Box::new(rhs)), pos };
+        }
+        Ok(lhs)
+    }
+
+    fn cast(&mut self) -> R<Expr> {
+        let mut e = self.unary()?;
+        while self.peek() == &Tok::As {
+            let pos = self.bump().pos;
+            let t = self.ty()?;
+            e = Expr { kind: ExprKind::Cast(Box::new(e), t), pos };
+        }
+        Ok(e)
+    }
+
+    fn unary(&mut self) -> R<Expr> {
+        let pos = self.pos();
+        let op = match self.peek() {
+            Tok::Minus => UnOp::Neg,
+            Tok::Bang => UnOp::Not,
+            Tok::Tilde => UnOp::BitNot,
+            _ => return self.postfix(),
+        };
+        self.bump();
+        let e = self.unary()?;
+        // fold `-literal` so i64::MIN and negative float literals work
+        if op == UnOp::Neg {
+            match e.kind {
+                ExprKind::Int(v) => return Ok(Expr { kind: ExprKind::Int(v.wrapping_neg()), pos }),
+                ExprKind::Float(v) => return Ok(Expr { kind: ExprKind::Float(-v), pos }),
+                _ => {}
+            }
+        }
+        Ok(Expr { kind: ExprKind::Unary(op, Box::new(e)), pos })
+    }
+
 }
