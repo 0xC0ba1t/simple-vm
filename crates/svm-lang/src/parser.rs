@@ -431,4 +431,28 @@ impl Parser {
         Ok(Expr { kind: ExprKind::Unary(op, Box::new(e)), pos })
     }
 
+    fn postfix(&mut self) -> R<Expr> {
+        let mut e = self.primary()?;
+        loop {
+            let pos = self.pos();
+            match self.peek() {
+                Tok::LBracket => {
+                    self.bump();
+                    let saved = std::mem::replace(&mut self.no_struct, false);
+                    let idx = self.expr();
+                    self.no_struct = saved;
+                    let idx = idx?;
+                    self.expect(Tok::RBracket, "`]`")?;
+                    e = Expr { kind: ExprKind::Index(Box::new(e), Box::new(idx)), pos };
+                }
+                Tok::Dot => {
+                    self.bump();
+                    let (name, _) = self.ident("a field name")?;
+                    e = Expr { kind: ExprKind::Field(Box::new(e), name), pos };
+                }
+                _ => return Ok(e),
+            }
+        }
+    }
+
 }
