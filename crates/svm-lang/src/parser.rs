@@ -455,4 +455,109 @@ impl Parser {
         }
     }
 
+    fn primary(&mut self) -> R<Expr> {
+        let pos = self.pos();
+        let kind = match self.peek().clone() {
+            Tok::Int(v) => {
+                self.bump();
+                ExprKind::Int(v)
+            }
+            Tok::Float(v) => {
+                self.bump();
+                ExprKind::Float(v)
+            }
+            Tok::Str(s) => {
+                self.bump();
+                ExprKind::Str(s)
+            }
+            Tok::True => {
+                self.bump();
+                ExprKind::Bool(true)
+            }
+            Tok::False => {
+                self.bump();
+                ExprKind::Bool(false)
+            }
+            Tok::Nil => {
+                self.bump();
+                ExprKind::Nil
+            }
+            Tok::LParen => {
+                self.bump();
+                let saved = std::mem::replace(&mut self.no_struct, false);
+                let e = self.expr();
+                self.no_struct = saved;
+                let e = e?;
+                self.expect(Tok::RParen, "`)`")?;
+                return Ok(e);
+            }
+            Tok::LBracket => {
+                self.bump();
+                let saved = std::mem::replace(&mut self.no_struct, false);
+                let r = self.array_lit();
+                self.no_struct = saved;
+                r?
+            }
+            Tok::Ident(name) => {
+                self.bump();
+                if self.peek() == &Tok::LParen {
+                    self.bump();
+                    let saved = std::mem::replace(&mut self.no_struct, false);
+                    let mut args = Vec::new();
+                    let mut res = Ok(());
+                    while self.peek() != &Tok::RParen {
+                        match self.expr() {
+                            Ok(a) => args.push(a),
+                            Err(e) => {
+                                res = Err(e);
+                                break;
+                            }
+                        }
+                        if !self.eat(&Tok::Comma) {
+                            break;
+                        }
+                    }
+                    self.no_struct = saved;
+                    res?;
+                    self.expect(Tok::RParen, "`)`")?;
+                    ExprKind::Call(name, args)
+                } else if !self.no_struct
+                    && self.peek() == &Tok::LBrace
+                    && name.chars().next().map_or(false, |c| c.is_uppercase())
+                {
+                    self.bump();
+                    let saved = std::mem::replace(&mut self.no_struct, false);
+                    let mut fields = Vec::new();
+                    let mut res: R<()> = Ok(());
+                    while self.peek() != &Tok::RBrace {
+                        let r = (|| {
+                            let (fname, fpos) = self.ident("a field name")?;
+                            self.expect(Tok::Colon, "`:`")?;
+                            let v = self.expr()?;
+                            fields.push((fname, v, fpos));
+                            Ok(())
+                        })();
+                        if let Err(e) = r {
+                            res = Err(e);
+                            break;
+                        }
+                        if !self.eat(&Tok::Comma) {
+                            break;
+                        }
+                    }
+                    self.no_struct = saved;
+                    res?;
+                    self.expect(Tok::RBrace, "`}`")?;
+                    ExprKind::StructLit(name, fields)
+                } else {
+                    ExprKind::Var(name)
+                }
+            }
+            other => {
+                return Err(CompileError::new(pos, format!("expected an expression, found {}", describe(&other))));
+            }
+        };
+        Ok(Expr { kind, pos })
+    }
+
 }
