@@ -560,4 +560,73 @@ impl Parser {
         Ok(Expr { kind, pos })
     }
 
+    fn array_lit(&mut self) -> R<ExprKind> {
+        if self.eat(&Tok::RBracket) {
+            return Ok(ExprKind::ArrayLit(Vec::new()));
+        }
+        let first = self.expr()?;
+        if self.eat(&Tok::Semi) {
+            let n = self.expr()?;
+            self.expect(Tok::RBracket, "`]`")?;
+            return Ok(ExprKind::ArrayRepeat(Box::new(first), Box::new(n)));
+        }
+        let mut items = vec![first];
+        while self.eat(&Tok::Comma) {
+            if self.peek() == &Tok::RBracket {
+                break;
+            }
+            items.push(self.expr()?);
+        }
+        self.expect(Tok::RBracket, "`]`")?;
+        Ok(ExprKind::ArrayLit(items))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lexer::lex;
+
+    fn items(s: &str) -> R<Vec<Item>> {
+        parse(lex(s)?)
+    }
+
+    #[test]
+    fn parses_function_with_precedence() {
+        let it = items("fn f(a: int) -> int { return 1 + 2 * a; }").unwrap();
+        let Item::Fn { body, .. } = &it[0] else { panic!() };
+        let StmtKind::Return(Some(e)) = &body[0].kind else { panic!() };
+        let ExprKind::Binary(BinOp::Add, _, rhs) = &e.kind else { panic!("{e:?}") };
+        assert!(matches!(rhs.kind, ExprKind::Binary(BinOp::Mul, _, _)));
+    }
+
+    #[test]
+    fn struct_literals_not_allowed_in_conditions() {
+        assert!(items("struct P { x: int } fn f(p: P) { if p == P { x: 1 } { } }").is_err());
+        assert!(items("struct P { x: int } fn f() { let p = P { x: 1 }; }").is_ok());
+        // parenthesised is fine
+        assert!(items("struct P { x: int } fn f(p: P) { if p != nil { } while (p == P { x: 1 }) { } }").is_ok());
+    }
+
+    #[test]
+    fn compound_assignment_desugars() {
+        let it = items("fn f() { let x = 1; x += 2; }").unwrap();
+        let Item::Fn { body, .. } = &it[0] else { panic!() };
+        let StmtKind::Assign(_, rhs) = &body[1].kind else { panic!() };
+        assert!(matches!(rhs.kind, ExprKind::Binary(BinOp::Add, _, _)));
+    }
+
+    #[test]
+    fn syntax_errors_are_located() {
+        let e = items("fn f( { }").unwrap_err();
+        assert_eq!(e.pos.line, 1);
+        assert!(e.msg.contains("expected"));
+        assert!(items("fn f() { let x = ; }").is_err());
+        assert!(items("let x = 1;").is_err());
+    }
+
+    #[test]
+    fn ranges_arrays_and_casts() {
+        assert!(items("fn f() { for i in 0..10 { let a = [i; 3]; let b = [1, 2, 3,]; let c = i as float; } }").is_ok());
+    }
 }
