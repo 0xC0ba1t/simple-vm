@@ -122,3 +122,60 @@ struct Fc<'a> {
     pos: Pos,
 }
 
+impl<'a> Fc<'a> {
+    fn new(cx: &'a mut Cx, ret: Ty) -> Self {
+        Fc {
+            cx,
+            code: Vec::new(),
+            labels: Vec::new(),
+            fixups: Vec::new(),
+            scopes: Vec::new(),
+            next: 0,
+            max: 1,
+            loops: Vec::new(),
+            ret,
+            pos: Pos::default(),
+        }
+    }
+
+    fn err<T>(&self, pos: Pos, msg: impl Into<String>) -> R<T> {
+        Err(CompileError::new(pos, msg))
+    }
+
+    // ---- emission helpers ----
+    fn emit(&mut self, i: Instr) {
+        self.code.push(i);
+    }
+    fn abc(&mut self, op: Op, a: u8, b: u8, c: u8) {
+        self.emit(Instr::abc(op, a, b, c));
+    }
+    fn label(&mut self) -> Label {
+        self.labels.push(None);
+        self.labels.len() - 1
+    }
+    fn bind(&mut self, l: Label) {
+        self.labels[l] = Some(self.code.len());
+    }
+    fn jump(&mut self, op: Op, a: u8, l: Label) {
+        self.fixups.push((self.code.len(), op, a, l, self.pos));
+        self.emit(Instr::abc(op, a, 0, 0)); // patched in finish()
+    }
+    fn alloc(&mut self) -> R<u8> {
+        if self.next >= 256 {
+            return self.err(self.pos, "expression or function too complex: out of registers (limit 256)");
+        }
+        let r = self.next as u8;
+        self.next += 1;
+        self.max = self.max.max(self.next);
+        Ok(r)
+    }
+    fn load_int(&mut self, dst: u8, v: i64) -> R<()> {
+        if let Ok(s) = i16::try_from(v) {
+            self.emit(Instr::asbx(Op::LoadI, dst, s));
+        } else {
+            let k = self.cx.konst(self.pos, Const::Int(v))?;
+            self.emit(Instr::abx(Op::LoadK, dst, k));
+        }
+        Ok(())
+    }
+}
