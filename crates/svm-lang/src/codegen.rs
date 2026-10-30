@@ -178,4 +178,55 @@ impl<'a> Fc<'a> {
         }
         Ok(())
     }
+    fn mv(&mut self, dst: u8, src: u8) {
+        if dst != src {
+            self.abc(Op::Move, dst, src, 0);
+        }
+    }
+
+    // ---- scopes ----
+    fn push_scope(&mut self) {
+        self.scopes.push((HashMap::new(), self.next));
+    }
+    fn pop_scope(&mut self) {
+        let (_, saved) = self.scopes.pop().unwrap();
+        self.next = saved;
+    }
+    fn declare(&mut self, name: &str, reg: u8, ty: Ty) {
+        self.scopes.last_mut().unwrap().0.insert(name.to_owned(), (reg, ty));
+    }
+    fn lookup(&self, name: &str) -> Option<(u8, Ty)> {
+        self.scopes.iter().rev().find_map(|(m, _)| m.get(name).cloned())
+    }
+
+    fn struct_field(&self, sname: &str, field: &str, pos: Pos) -> R<(u8, Ty)> {
+        let fields = &self.cx.structs[sname];
+        match fields.iter().position(|(n, _)| n == field) {
+            Some(i) => Ok((i as u8, fields[i].1.clone())),
+            None => self.err(pos, format!("struct `{sname}` has no field `{field}`")),
+        }
+    }
+
+    // ---- finishing ----
+    fn finish(mut self, name: &str, nparams: usize) -> R<Function> {
+        for (pc, op, a, l, pos) in std::mem::take(&mut self.fixups) {
+            let target = self.labels[l].expect("label bound");
+            let off = target as i64 - (pc as i64 + 1);
+            let off = i16::try_from(off).map_err(|_| CompileError::new(pos, "function too large: jump out of range"))?;
+            self.code[pc] = Instr::asbx(op, a, off);
+        }
+        Ok(Function { name: name.to_owned(), nparams: nparams as u8, nregs: self.max as u16, code: self.code })
+    }
+
+    // ================================================================ statements
+
+    fn block(&mut self, b: &Block) -> R<()> {
+        self.push_scope();
+        for s in b {
+            self.stmt(s)?;
+        }
+        self.pop_scope();
+        Ok(())
+    }
+
 }
