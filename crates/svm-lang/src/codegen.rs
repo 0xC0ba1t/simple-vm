@@ -422,4 +422,43 @@ impl<'a> Fc<'a> {
 
     // ================================================================ expressions
 
+    /// Jump to `target` when the boolean `e` equals `when`.
+    fn cond_jump(&mut self, e: &Expr, when: bool, target: Label) -> R<()> {
+        self.pos = e.pos;
+        match &e.kind {
+            ExprKind::Unary(UnOp::Not, inner) => return self.cond_jump(inner, !when, target),
+            ExprKind::Binary(BinOp::And, a, b) => {
+                if !when {
+                    self.cond_jump(a, false, target)?;
+                    return self.cond_jump(b, false, target);
+                }
+                let skip = self.label();
+                self.cond_jump(a, false, skip)?;
+                self.cond_jump(b, true, target)?;
+                self.bind(skip);
+                return Ok(());
+            }
+            ExprKind::Binary(BinOp::Or, a, b) => {
+                if when {
+                    self.cond_jump(a, true, target)?;
+                    return self.cond_jump(b, true, target);
+                }
+                let skip = self.label();
+                self.cond_jump(a, true, skip)?;
+                self.cond_jump(b, false, target)?;
+                self.bind(skip);
+                return Ok(());
+            }
+            _ => {}
+        }
+        let mark = self.next;
+        let (r, t) = self.reg_of(e)?;
+        if t != Ty::Bool {
+            return self.err(e.pos, format!("condition must be bool, found {t}"));
+        }
+        self.jump(if when { Op::Jt } else { Op::Jf }, r, target);
+        self.next = mark;
+        Ok(())
+    }
+
 }
