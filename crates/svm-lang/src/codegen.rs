@@ -498,4 +498,107 @@ impl<'a> Fc<'a> {
         r
     }
 
+    fn expr_inner(&mut self, e: &Expr, dst: u8, hint: Option<&Ty>) -> R<Ty> {
+        match &e.kind {
+            ExprKind::Int(v) => {
+                self.load_int(dst, *v)?;
+                Ok(Ty::Int)
+            }
+            ExprKind::Float(v) => {
+                let k = self.cx.konst(e.pos, Const::Float(*v))?;
+                self.emit(Instr::abx(Op::LoadK, dst, k));
+                Ok(Ty::Float)
+            }
+            ExprKind::Str(s) => {
+                let k = self.cx.konst(e.pos, Const::Str(s.clone()))?;
+                self.emit(Instr::abx(Op::LoadK, dst, k));
+                Ok(Ty::Str)
+            }
+            ExprKind::Bool(b) => {
+                self.load_int(dst, *b as i64)?;
+                Ok(Ty::Bool)
+            }
+            ExprKind::Nil => {
+                self.abc(Op::LoadNil, dst, 0, 0);
+                Ok(Ty::Nil)
+            }
+            ExprKind::Var(n) => {
+                if let Some((r, t)) = self.lookup(n) {
+                    self.mv(dst, r);
+                    Ok(t)
+                } else if let Some((gi, t)) = self.cx.globals.get(n).cloned() {
+                    self.emit(Instr::abx(Op::GetGlobal, dst, gi));
+                    Ok(t)
+                } else {
+                    self.err(e.pos, format!("undefined variable `{n}`"))
+                }
+            }
+            ExprKind::Unary(op, inner) => {
+                let (r, t) = self.reg_of(inner)?;
+                match (op, &t) {
+                    (UnOp::Neg, Ty::Int) => self.abc(Op::Neg, dst, r, 0),
+                    (UnOp::Neg, Ty::Float) => self.abc(Op::FNeg, dst, r, 0),
+                    (UnOp::Not, Ty::Bool) => self.abc(Op::Not, dst, r, 0),
+                    (UnOp::BitNot, Ty::Int) => self.abc(Op::BNot, dst, r, 0),
+                    _ => return self.err(e.pos, format!("operator cannot be applied to {t}")),
+                }
+                Ok(t)
+            }
+            ExprKind::Binary(BinOp::And | BinOp::Or, ..) => self.logical(e, dst),
+            ExprKind::Binary(op, a, b) => self.binary(e.pos, *op, a, b, dst),
+            ExprKind::Call(name, args) => {
+                let (r, t) = self.call_expr(name, args, e.pos)?;
+                if t == Ty::Void {
+                    return self.err(e.pos, format!("`{name}` returns no value"));
+                }
+                self.mv(dst, r);
+                Ok(t)
+            }
+            ExprKind::Index(arr, idx) => {
+                let (a, at) = self.reg_of(arr)?;
+                let (i, it) = self.reg_of(idx)?;
+                if it != Ty::Int {
+                    return self.err(idx.pos, format!("index must be int, found {it}"));
+                }
+                match at {
+                    Ty::Array(elem) => {
+                        self.abc(Op::ArrGet, dst, a, i);
+                        Ok(*elem)
+                    }
+                    Ty::Bytes => {
+                        self.abc(Op::ByteGet, dst, a, i);
+                        Ok(Ty::Int)
+                    }
+                    Ty::Str => self.err(arr.pos, "strings cannot be indexed; use str_at(s, i)"),
+                    other => self.err(arr.pos, format!("cannot index into {other}")),
+                }
+            }
+            ExprKind::Field(obj, name) => {
+                let (o, ot) = self.reg_of(obj)?;
+                let Ty::Struct(sn) = &ot else {
+                    return self.err(obj.pos, format!("{ot} has no fields"));
+                };
+                let (fi, fty) = self.struct_field(sn, name, e.pos)?;
+                self.abc(Op::GetField, dst, o, fi);
+                Ok(fty)
+            }
+            ExprKind::ArrayLit(items) => self.array_lit(e.pos, items, dst, hint),
+            ExprKind::ArrayRepeat(v, n) => self.array_repeat(e.pos, v, n, dst, hint),
+            ExprKind::StructLit(name, fields) => self.struct_lit(e.pos, name, fields, dst),
+            ExprKind::Cast(inner, target) => {
+                self.cx.check_ty(target, e.pos, false, false)?;
+                let (r, t) = self.reg_of(inner)?;
+                match (&t, target) {
+                    (Ty::Int, Ty::Float) => self.abc(Op::I2F, dst, r, 0),
+                    (Ty::Float, Ty::Int) => self.abc(Op::F2I, dst, r, 0),
+                    (Ty::Int, Ty::Int) | (Ty::Float, Ty::Float) | (Ty::Bool, Ty::Int) | (Ty::Bool, Ty::Bool) => {
+                        self.mv(dst, r)
+                    }
+                    _ => return self.err(e.pos, format!("cannot cast {t} to {target}")),
+                }
+                Ok(target.clone())
+            }
+        }
+    }
+
 }
