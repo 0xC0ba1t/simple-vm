@@ -465,4 +465,37 @@ impl<'a> Fc<'a> {
         self.reg_of_hint(e, None)
     }
 
+    /// Get `e` in some register without copying locals. Temporaries stay
+    /// allocated until the caller resets `self.next`.
+    fn reg_of_hint(&mut self, e: &Expr, hint: Option<&Ty>) -> R<(u8, Ty)> {
+        self.pos = e.pos;
+        match &e.kind {
+            ExprKind::Var(n) => {
+                if let Some((r, t)) = self.lookup(n) {
+                    return Ok((r, t));
+                }
+            }
+            ExprKind::Call(name, args) => {
+                let (r, t) = self.call_expr(name, args, e.pos)?;
+                if t == Ty::Void {
+                    return self.err(e.pos, format!("`{name}` returns no value"));
+                }
+                return Ok((r, t));
+            }
+            _ => {}
+        }
+        let t = self.alloc()?;
+        let ty = self.expr(e, t, hint)?;
+        Ok((t, ty))
+    }
+
+    /// Compile `e` into register `dst`, leaving `self.next` unchanged.
+    fn expr(&mut self, e: &Expr, dst: u8, hint: Option<&Ty>) -> R<Ty> {
+        self.pos = e.pos;
+        let mark = self.next;
+        let r = self.expr_inner(e, dst, hint);
+        self.next = mark;
+        r
+    }
+
 }
