@@ -229,4 +229,124 @@ impl<'a> Fc<'a> {
         Ok(())
     }
 
+    fn stmt(&mut self, s: &Stmt) -> R<()> {
+        self.pos = s.pos;
+        let mark = self.next;
+        match &s.kind {
+            StmtKind::Let(name, ann, init) => {
+                if let Some(a) = ann {
+                    self.cx.check_ty(a, s.pos, false, false)?;
+                }
+                let r = self.alloc()?;
+                let t = self.expr(init, r, ann.as_ref())?;
+                let vt = match ann {
+                    Some(a) => {
+                        if !assignable(&t, a) {
+                            return self.err(init.pos, format!("cannot initialise `{name}: {a}` with a value of type {t}"));
+                        }
+                        a.clone()
+                    }
+                    None => {
+                        if t == Ty::Nil {
+                            return self.err(init.pos, format!("cannot infer a type for `{name}` from `nil`; add a type annotation"));
+                        }
+                        t
+                    }
+                };
+                self.next = r as usize + 1;
+                self.declare(name, r, vt);
+                return Ok(());
+            }
+            StmtKind::Assign(target, rhs) => self.assign(target, rhs)?,
+            StmtKind::Expr(e) => {
+                if let ExprKind::Call(name, args) = &e.kind {
+                    self.call_expr(name, args, e.pos)?;
+                } else {
+                    let t = self.alloc()?;
+                    self.expr(e, t, None)?;
+                }
+            }
+            StmtKind::If(c, then, els) => {
+                let else_l = self.label();
+                self.cond_jump(c, false, else_l)?;
+                self.block(then)?;
+                match els {
+                    Some(eb) => {
+                        let end_l = self.label();
+                        self.jump(Op::Jmp, 0, end_l);
+                        self.bind(else_l);
+                        self.block(eb)?;
+                        self.bind(end_l);
+                    }
+                    None => self.bind(else_l),
+                }
+            }
+            StmtKind::While(c, body) => {
+                let (top, end) = (self.label(), self.label());
+                self.bind(top);
+                if !matches!(c.kind, ExprKind::Bool(true)) {
+                    self.cond_jump(c, false, end)?;
+                }
+                self.loops.push((end, top));
+                self.block(body)?;
+                self.loops.pop();
+                self.jump(Op::Jmp, 0, top);
+                self.bind(end);
+            }
+            StmtKind::For(var, start, end_e, body) => {
+                self.push_scope();
+                let i = self.alloc()?;
+                let t = self.expr(start, i, None)?;
+                if t != Ty::Int {
+                    return self.err(start.pos, format!("range bounds must be int, found {t}"));
+                }
+                let lim = self.alloc()?;
+                let t = self.expr(end_e, lim, None)?;
+                if t != Ty::Int {
+                    return self.err(end_e.pos, format!("range bounds must be int, found {t}"));
+                }
+                self.declare(var, i, Ty::Int);
+                let (top, cont, end) = (self.label(), self.label(), self.label());
+                self.bind(top);
+                let c = self.alloc()?;
+                self.abc(Op::Lt, c, i, lim);
+                self.jump(Op::Jf, c, end);
+                self.next = c as usize;
+                self.loops.push((end, cont));
+                self.block(body)?;
+                self.loops.pop();
+                self.bind(cont);
+                let one = self.alloc()?;
+                self.load_int(one, 1)?;
+                self.abc(Op::Add, i, i, one);
+                self.jump(Op::Jmp, 0, top);
+                self.bind(end);
+                self.pop_scope();
+            }
+            StmtKind::Return(v) => match (v, self.ret.clone()) {
+                (None, Ty::Void) => self.emit(Instr::abc(Op::RetNil, 0, 0, 0)),
+                (None, t) => return self.err(s.pos, format!("this function must return a value of type {t}")),
+                (Some(e), Ty::Void) => return self.err(e.pos, "a function without a return type cannot return a value"),
+                (Some(e), want) => {
+                    let (r, t) = self.reg_of_hint(e, Some(&want))?;
+                    if !assignable(&t, &want) {
+                        return self.err(e.pos, format!("returning {t} from a function declared to return {want}"));
+                    }
+                    self.abc(Op::Ret, r, 0, 0);
+                }
+            },
+            StmtKind::Break => match self.loops.last() {
+                Some(&(end, _)) => self.jump(Op::Jmp, 0, end),
+                None => return self.err(s.pos, "`break` outside of a loop"),
+            },
+            StmtKind::Continue => match self.loops.last() {
+                Some(&(_, cont)) => self.jump(Op::Jmp, 0, cont),
+                None => return self.err(s.pos, "`continue` outside of a loop"),
+            },
+            StmtKind::Block(b) => self.block(b)?,
+        }
+        self.next = mark;
+        Ok(())
+    }
+
 }
