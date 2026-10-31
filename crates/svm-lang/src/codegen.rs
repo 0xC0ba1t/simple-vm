@@ -461,4 +461,8 @@ impl<'a> Fc<'a> {
         Ok(())
     }
 
+    fn reg_of(&mut self, e: &Expr) -> R<(u8, Ty)> {
+        self.reg_of_hint(e, None)
+    }
+
 }
