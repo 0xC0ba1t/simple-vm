@@ -349,4 +349,77 @@ impl<'a> Fc<'a> {
         Ok(())
     }
 
+    fn assign(&mut self, target: &Expr, rhs: &Expr) -> R<()> {
+        // Forms that write `dst` before they finish reading their operands must
+        // go through a temporary when `dst` is a live variable (`x = [x[0], 1]`).
+        let risky = matches!(
+            rhs.kind,
+            ExprKind::ArrayLit(_)
+                | ExprKind::ArrayRepeat(..)
+                | ExprKind::StructLit(..)
+                | ExprKind::Binary(BinOp::And | BinOp::Or, ..)
+        );
+        match &target.kind {
+            ExprKind::Var(name) => {
+                if let Some((reg, ty)) = self.lookup(name) {
+                    let t = if risky {
+                        let tmp = self.alloc()?;
+                        let t = self.expr(rhs, tmp, Some(&ty))?;
+                        self.mv(reg, tmp);
+                        t
+                    } else {
+                        self.expr(rhs, reg, Some(&ty))?
+                    };
+                    if !assignable(&t, &ty) {
+                        return self.err(rhs.pos, format!("cannot assign {t} to `{name}` of type {ty}"));
+                    }
+                } else if let Some((gi, ty)) = self.cx.globals.get(name).cloned() {
+                    let tmp = self.alloc()?;
+                    let t = self.expr(rhs, tmp, Some(&ty))?;
+                    if !assignable(&t, &ty) {
+                        return self.err(rhs.pos, format!("cannot assign {t} to global `{name}` of type {ty}"));
+                    }
+                    self.emit(Instr::abx(Op::SetGlobal, tmp, gi));
+                } else {
+                    return self.err(target.pos, format!("undefined variable `{name}`"));
+                }
+            }
+            ExprKind::Index(arr, idx) => {
+                let (a, at) = self.reg_of(arr)?;
+                let (i, it) = self.reg_of(idx)?;
+                if it != Ty::Int {
+                    return self.err(idx.pos, format!("index must be int, found {it}"));
+                }
+                let elem = match &at {
+                    Ty::Array(e) => (**e).clone(),
+                    Ty::Bytes => Ty::Int,
+                    other => return self.err(arr.pos, format!("cannot index into {other}")),
+                };
+                let v = self.alloc()?;
+                let t = self.expr(rhs, v, Some(&elem))?;
+                if !assignable(&t, &elem) {
+                    return self.err(rhs.pos, format!("cannot store {t} in an element of type {elem}"));
+                }
+                self.abc(if at == Ty::Bytes { Op::ByteSet } else { Op::ArrSet }, a, i, v);
+            }
+            ExprKind::Field(obj, fname) => {
+                let (o, ot) = self.reg_of(obj)?;
+                let Ty::Struct(sn) = &ot else {
+                    return self.err(obj.pos, format!("{ot} has no fields"));
+                };
+                let (fi, fty) = self.struct_field(sn, fname, target.pos)?;
+                let v = self.alloc()?;
+                let t = self.expr(rhs, v, Some(&fty))?;
+                if !assignable(&t, &fty) {
+                    return self.err(rhs.pos, format!("cannot assign {t} to field `{fname}` of type {fty}"));
+                }
+                self.abc(Op::SetField, o, v, fi);
+            }
+            _ => return self.err(target.pos, "invalid assignment target"),
+        }
+        Ok(())
+    }
+
+    // ================================================================ expressions
+
 }
