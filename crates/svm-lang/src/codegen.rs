@@ -601,4 +601,20 @@ impl<'a> Fc<'a> {
         }
     }
 
+    fn logical(&mut self, e: &Expr, dst: u8) -> R<Ty> {
+        let ExprKind::Binary(op, a, b) = &e.kind else { unreachable!() };
+        let end = self.label();
+        let ta = self.expr(a, dst, None)?;
+        if ta != Ty::Bool {
+            return self.err(a.pos, format!("operands of `&&`/`||` must be bool, found {ta}"));
+        }
+        self.jump(if *op == BinOp::And { Op::Jf } else { Op::Jt }, dst, end);
+        let tb = self.expr(b, dst, None)?;
+        if tb != Ty::Bool {
+            return self.err(b.pos, format!("operands of `&&`/`||` must be bool, found {tb}"));
+        }
+        self.bind(end);
+        Ok(Ty::Bool)
+    }
+
 }
