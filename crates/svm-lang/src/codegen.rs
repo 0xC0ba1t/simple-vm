@@ -725,4 +725,40 @@ impl<'a> Fc<'a> {
         }
     }
 
+    fn array_repeat(&mut self, pos: Pos, v: &Expr, n: &Expr, dst: u8, hint: Option<&Ty>) -> R<Ty> {
+        let hint_elem = match hint {
+            Some(Ty::Array(t)) => Some((**t).clone()),
+            _ => None,
+        };
+        let (nr, nt) = self.reg_of(n)?;
+        if nt != Ty::Int {
+            return self.err(n.pos, format!("array length must be int, found {nt}"));
+        }
+        self.abc(Op::NewArray, dst, nr, 0);
+        let tv = self.alloc()?;
+        let vt = self.expr(v, tv, hint_elem.as_ref())?;
+        let elem = match hint_elem {
+            Some(w) => {
+                if !assignable(&vt, &w) {
+                    return self.err(v.pos, format!("array element has type {vt}, expected {w}"));
+                }
+                w
+            }
+            None if vt == Ty::Nil => return self.err(pos, "cannot infer the element type from `nil`; annotate the variable"),
+            None => vt,
+        };
+        let (i, one, c) = (self.alloc()?, self.alloc()?, self.alloc()?);
+        self.load_int(i, 0)?;
+        self.load_int(one, 1)?;
+        let (top, end) = (self.label(), self.label());
+        self.bind(top);
+        self.abc(Op::Lt, c, i, nr);
+        self.jump(Op::Jf, c, end);
+        self.abc(Op::ArrSet, dst, i, tv);
+        self.abc(Op::Add, i, i, one);
+        self.jump(Op::Jmp, 0, top);
+        self.bind(end);
+        Ok(Ty::Array(Box::new(elem)))
+    }
+
 }
