@@ -617,4 +617,112 @@ impl<'a> Fc<'a> {
         Ok(Ty::Bool)
     }
 
+    fn binary(&mut self, pos: Pos, op: BinOp, a: &Expr, b: &Expr, dst: u8) -> R<Ty> {
+        let (l, lt) = self.reg_of(a)?;
+        let (r, rt) = self.reg_of(b)?;
+        let bad = |this: &Self| -> R<Ty> {
+            this.err(pos, format!("operator cannot be applied to {lt} and {rt}"))
+        };
+        use BinOp::*;
+        match op {
+            Add | Sub | Mul | Div | Rem | BitAnd | BitOr | BitXor | Shl | Shr => {
+                if lt != rt {
+                    return bad(self);
+                }
+                let o = match (&lt, op) {
+                    (Ty::Int, Add) => Op::Add,
+                    (Ty::Int, Sub) => Op::Sub,
+                    (Ty::Int, Mul) => Op::Mul,
+                    (Ty::Int, Div) => Op::Div,
+                    (Ty::Int, Rem) => Op::Rem,
+                    (Ty::Int, BitAnd) => Op::And,
+                    (Ty::Int, BitOr) => Op::Or,
+                    (Ty::Int, BitXor) => Op::Xor,
+                    (Ty::Int, Shl) => Op::Shl,
+                    (Ty::Int, Shr) => Op::Shr,
+                    (Ty::Float, Add) => Op::FAdd,
+                    (Ty::Float, Sub) => Op::FSub,
+                    (Ty::Float, Mul) => Op::FMul,
+                    (Ty::Float, Div) => Op::FDiv,
+                    (Ty::Str, Add) => Op::Concat,
+                    _ => return bad(self),
+                };
+                self.abc(o, dst, l, r);
+                Ok(lt)
+            }
+            Lt | Le | Gt | Ge => {
+                if lt != rt {
+                    return bad(self);
+                }
+                match (&lt, op) {
+                    (Ty::Int, Lt) => self.abc(Op::Lt, dst, l, r),
+                    (Ty::Int, Le) => self.abc(Op::Le, dst, l, r),
+                    (Ty::Int, Gt) => self.abc(Op::Gt, dst, l, r),
+                    (Ty::Int, Ge) => self.abc(Op::Ge, dst, l, r),
+                    (Ty::Float, Lt) => self.abc(Op::FLt, dst, l, r),
+                    (Ty::Float, Le) => self.abc(Op::FLe, dst, l, r),
+                    (Ty::Float, Gt) => self.abc(Op::FLt, dst, r, l),
+                    (Ty::Float, Ge) => self.abc(Op::FLe, dst, r, l),
+                    _ => return bad(self),
+                }
+                Ok(Ty::Bool)
+            }
+            Eq | Ne => {
+                let comparable = lt == rt
+                    || (lt == Ty::Nil && rt.is_ref())
+                    || (rt == Ty::Nil && lt.is_ref());
+                if !comparable || lt == Ty::Void {
+                    return bad(self);
+                }
+                if lt == Ty::Float {
+                    self.abc(Op::FEq, dst, l, r);
+                    if op == Ne {
+                        self.abc(Op::Not, dst, dst, 0);
+                    }
+                } else {
+                    self.abc(if op == Eq { Op::Eq } else { Op::Ne }, dst, l, r);
+                }
+                Ok(Ty::Bool)
+            }
+            And | Or => unreachable!("handled by logical()"),
+        }
+    }
+
+    fn array_lit(&mut self, pos: Pos, items: &[Expr], dst: u8, hint: Option<&Ty>) -> R<Ty> {
+        let hint_elem = match hint {
+            Some(Ty::Array(t)) => Some((**t).clone()),
+            _ => None,
+        };
+        let n = self.alloc()?;
+        self.load_int(n, items.len() as i64)?;
+        self.abc(Op::NewArray, dst, n, 0);
+        let mut elem = hint_elem.clone();
+        for (k, it) in items.iter().enumerate() {
+            let mark = self.next;
+            let v = self.alloc()?;
+            let t = self.expr(it, v, elem.as_ref())?;
+            match &elem {
+                None => {
+                    if t == Ty::Nil {
+                        return self.err(it.pos, "cannot infer the element type from `nil`; annotate the variable");
+                    }
+                    elem = Some(t);
+                }
+                Some(want) => {
+                    if !assignable(&t, want) {
+                        return self.err(it.pos, format!("array element has type {t}, expected {want}"));
+                    }
+                }
+            }
+            let i = self.alloc()?;
+            self.load_int(i, k as i64)?;
+            self.abc(Op::ArrSet, dst, i, v);
+            self.next = mark;
+        }
+        match elem {
+            Some(t) => Ok(Ty::Array(Box::new(t))),
+            None => self.err(pos, "cannot infer the element type of an empty array; annotate the variable"),
+        }
+    }
+
 }
