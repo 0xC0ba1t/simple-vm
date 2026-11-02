@@ -761,4 +761,50 @@ impl<'a> Fc<'a> {
         Ok(Ty::Array(Box::new(elem)))
     }
 
+    fn struct_lit(&mut self, pos: Pos, name: &str, fields: &[(String, Expr, Pos)], dst: u8) -> R<Ty> {
+        let Some(decl) = self.cx.structs.get(name).cloned() else {
+            return self.err(pos, format!("unknown struct `{name}`"));
+        };
+        let mut seen = HashSet::new();
+        for (fname, _, fpos) in fields {
+            if !decl.iter().any(|(n, _)| n == fname) {
+                return self.err(*fpos, format!("struct `{name}` has no field `{fname}`"));
+            }
+            if !seen.insert(fname.as_str()) {
+                return self.err(*fpos, format!("field `{fname}` given twice"));
+            }
+        }
+        if let Some((missing, _)) = decl.iter().find(|(n, _)| !seen.contains(n.as_str())) {
+            return self.err(pos, format!("missing field `{missing}` in `{name}` literal"));
+        }
+        self.emit(Instr::abx(Op::NewObj, dst, decl.len() as u16));
+        for (fname, v, _) in fields {
+            let mark = self.next;
+            let (fi, fty) = self.struct_field(name, fname, pos)?;
+            let tmp = self.alloc()?;
+            let t = self.expr(v, tmp, Some(&fty))?;
+            if !assignable(&t, &fty) {
+                return self.err(v.pos, format!("field `{fname}` has type {fty}, found {t}"));
+            }
+            self.abc(Op::SetField, dst, tmp, fi);
+            self.next = mark;
+        }
+        Ok(Ty::Struct(name.to_owned()))
+    }
+
+    /// Replace the bool in `r` (stored as int 0/1) by the string "true"/"false",
+    /// so `println(x < y)` prints something readable.
+    fn bool_to_str(&mut self, r: u8) -> R<()> {
+        let kt = self.cx.konst(self.pos, Const::Str("true".into()))?;
+        let kf = self.cx.konst(self.pos, Const::Str("false".into()))?;
+        let (is_false, end) = (self.label(), self.label());
+        self.jump(Op::Jf, r, is_false);
+        self.emit(Instr::abx(Op::LoadK, r, kt));
+        self.jump(Op::Jmp, 0, end);
+        self.bind(is_false);
+        self.emit(Instr::abx(Op::LoadK, r, kf));
+        self.bind(end);
+        Ok(())
+    }
+
 }
