@@ -807,4 +807,78 @@ impl<'a> Fc<'a> {
         Ok(())
     }
 
+    /// Compile a call. Returns the register holding the result (`self.next`
+    /// is left just above it).
+    fn call_expr(&mut self, name: &str, args: &[Expr], pos: Pos) -> R<(u8, Ty)> {
+        self.pos = pos;
+        // intrinsics map straight onto instructions
+        if name == "len" || name == "new_bytes" {
+            if args.len() != 1 {
+                return self.err(pos, format!("`{name}` takes 1 argument, got {}", args.len()));
+            }
+            let d = self.alloc()?;
+            let (a, t) = self.reg_of(&args[0])?;
+            let ret = if name == "len" {
+                if !matches!(t, Ty::Str | Ty::Array(_) | Ty::Bytes | Ty::Struct(_)) {
+                    return self.err(args[0].pos, format!("`len` expects a string, array, bytes or struct, found {t}"));
+                }
+                self.abc(Op::Len, d, a, 0);
+                Ty::Int
+            } else {
+                if t != Ty::Int {
+                    return self.err(args[0].pos, format!("`new_bytes` expects an int length, found {t}"));
+                }
+                self.abc(Op::NewBytes, d, a, 0);
+                Ty::Bytes
+            };
+            self.next = d as usize + 1;
+            return Ok((d, ret));
+        }
+
+        enum Callee {
+            Func(u32),
+            Host(u16),
+        }
+        let (callee, params, ret) = if let Some(sig) = self.cx.funcs.get(name).cloned() {
+            (Callee::Func(sig.idx), sig.params, sig.ret)
+        } else if let Some(x) = self.cx.externs.get(name).cloned() {
+            let i = self.cx.import(&x.module, name, x.params.len());
+            (Callee::Host(i), x.params, x.ret)
+        } else if let Some((host, params, ret)) = builtin(name) {
+            let i = self.cx.import("env", host, params.len());
+            (Callee::Host(i), params, ret)
+        } else {
+            return self.err(pos, format!("undefined function `{name}`"));
+        };
+        if args.len() != params.len() {
+            return self.err(pos, format!("`{name}` takes {} argument(s), got {}", params.len(), args.len()));
+        }
+
+        let base = self.next;
+        if params.is_empty() {
+            self.alloc()?; // reserve the result slot
+        }
+        for (a, want) in args.iter().zip(&params) {
+            let r = self.alloc()?;
+            let t = self.expr(a, r, Some(want))?;
+            if !assignable(&t, want) {
+                return self.err(a.pos, format!("argument of type {t} passed where {want} is expected"));
+            }
+            if *want == Ty::Any && t == Ty::Bool {
+                self.bool_to_str(r)?;
+            }
+        }
+        match callee {
+            Callee::Func(i) => {
+                let i = u16::try_from(i).map_err(|_| CompileError::new(pos, "too many functions"))?;
+                self.emit(Instr::abx(Op::Call, base as u8, i));
+            }
+            Callee::Host(i) => self.emit(Instr::abx(Op::CallHost, base as u8, i)),
+        }
+        self.next = base + 1;
+        Ok((base as u8, ret))
+    }
 }
+
+// ==================================================================== analysis
+
