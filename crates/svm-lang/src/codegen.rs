@@ -882,3 +882,24 @@ impl<'a> Fc<'a> {
 
 // ==================================================================== analysis
 
+fn contains_break(b: &Block) -> bool {
+    b.iter().any(|s| match &s.kind {
+        StmtKind::Break => true,
+        StmtKind::If(_, t, e) => contains_break(t) || e.as_ref().map_or(false, contains_break),
+        StmtKind::Block(b) => contains_break(b),
+        _ => false, // breaks inside nested loops belong to those loops
+    })
+}
+
+fn always_returns(b: &Block) -> bool {
+    b.iter().any(|s| match &s.kind {
+        StmtKind::Return(_) => true,
+        StmtKind::If(_, t, Some(e)) => always_returns(t) && always_returns(e),
+        StmtKind::Block(b) => always_returns(b),
+        StmtKind::While(c, body) => matches!(c.kind, ExprKind::Bool(true)) && !contains_break(body),
+        _ => false,
+    })
+}
+
+// ==================================================================== driver
+
