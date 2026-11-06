@@ -903,3 +903,163 @@ fn always_returns(b: &Block) -> bool {
 
 // ==================================================================== driver
 
+pub fn compile(items: &[Item]) -> R<Module> {
+    let mut cx = Cx::default();
+
+    for it in items {
+        if let Item::Struct { name, pos, .. } = it {
+            if cx.structs.insert(name.clone(), Vec::new()).is_some() {
+                return Err(CompileError::new(*pos, format!("struct `{name}` is defined twice")));
+            }
+        }
+    }
+    for it in items {
+        if let Item::Struct { name, fields, pos } = it {
+            if fields.len() > 256 {
+                return Err(CompileError::new(*pos, "a struct can have at most 256 fields"));
+            }
+            let mut out: Vec<(String, Ty)> = Vec::new();
+            for f in fields {
+                cx.check_ty(&f.ty, f.pos, false, false)?;
+                if out.iter().any(|(n, _)| *n == f.name) {
+                    return Err(CompileError::new(f.pos, format!("duplicate field `{}`", f.name)));
+                }
+                out.push((f.name.clone(), f.ty.clone()));
+            }
+            cx.structs.insert(name.clone(), out);
+        }
+    }
+
+    let mut fns: Vec<&Item> = Vec::new();
+    for it in items {
+        match it {
+            Item::Fn { name, params, ret, pos, .. } => {
+                if INTRINSICS.contains(&name.as_str()) {
+                    return Err(CompileError::new(*pos, format!("`{name}` is a built-in and cannot be redefined")));
+                }
+                if cx.funcs.contains_key(name) || cx.externs.contains_key(name) {
+                    return Err(CompileError::new(*pos, format!("function `{name}` is defined twice")));
+                }
+                if params.len() > 255 {
+                    return Err(CompileError::new(*pos, "too many parameters"));
+                }
+                for p in params {
+                    cx.check_ty(&p.ty, p.pos, false, false)?;
+                }
+                cx.check_ty(ret, *pos, false, true)?;
+                cx.funcs.insert(
+                    name.clone(),
+                    FnSig { params: params.iter().map(|p| p.ty.clone()).collect(), ret: ret.clone(), idx: fns.len() as u32 },
+                );
+                fns.push(it);
+            }
+            Item::Extern { module, name, params, ret, pos } => {
+                if INTRINSICS.contains(&name.as_str()) || cx.funcs.contains_key(name) || cx.externs.contains_key(name) {
+                    return Err(CompileError::new(*pos, format!("`{name}` is defined twice")));
+                }
+                if params.len() > 255 {
+                    return Err(CompileError::new(*pos, "too many parameters"));
+                }
+                for p in params {
+                    cx.check_ty(&p.ty, p.pos, true, false)?;
+                }
+                cx.check_ty(ret, *pos, false, true)?;
+                cx.externs.insert(
+                    name.clone(),
+                    ExternSig { module: module.clone(), params: params.iter().map(|p| p.ty.clone()).collect(), ret: ret.clone() },
+                );
+            }
+            Item::Global { name, ty, pos, .. } => {
+                cx.check_ty(ty, *pos, false, false)?;
+                let idx = cx.globals.len();
+                if cx.globals.insert(name.clone(), (idx as u16, ty.clone())).is_some() {
+                    return Err(CompileError::new(*pos, format!("global `{name}` is defined twice")));
+                }
+            }
+            Item::Struct { .. } => {}
+        }
+    }
+    if cx.globals.len() > u16::MAX as usize || fns.len() >= u16::MAX as usize {
+        return Err(CompileError::new(Pos::default(), "program too large"));
+    }
+
+    let mut functions = Vec::new();
+    let mut exports = Vec::new();
+    for (idx, it) in fns.iter().enumerate() {
+        let Item::Fn { name, params, ret, body, public, pos } = it else { unreachable!() };
+        let mut fc = Fc::new(&mut cx, ret.clone());
+        fc.pos = *pos;
+        fc.push_scope();
+        let mut seen = HashSet::new();
+        for p in params {
+            if !seen.insert(p.name.as_str()) {
+                return Err(CompileError::new(p.pos, format!("duplicate parameter `{}`", p.name)));
+            }
+            let r = fc.alloc()?;
+            fc.declare(&p.name, r, p.ty.clone());
+        }
+        fc.block(body)?;
+        if *ret != Ty::Void && !always_returns(body) {
+            return Err(CompileError::new(*pos, format!("function `{name}` does not return a value on every path")));
+        }
+        // Always terminate: also gives labels bound at the very end a target.
+        fc.emit(Instr::abc(if *ret == Ty::Void { Op::RetNil } else { Op::Unreachable }, 0, 0, 0));
+        functions.push(fc.finish(name, params.len())?);
+        if *public || name == "main" {
+            exports.push(Export { name: name.clone(), func: idx as u32 });
+        }
+    }
+
+    // synthesized entry point: initialise globals, then run main
+    let main = cx.funcs.get("main").cloned();
+    if let Some(m) = &main {
+        if !m.params.is_empty() {
+            let pos = items
+                .iter()
+                .find_map(|i| match i {
+                    Item::Fn { name, pos, .. } if name == "main" => Some(*pos),
+                    _ => None,
+                })
+                .unwrap_or_default();
+            return Err(CompileError::new(pos, "`main` must take no parameters"));
+        }
+    }
+    let globals_init: Vec<&Item> = items.iter().filter(|i| matches!(i, Item::Global { .. })).collect();
+    let mut start = None;
+    if main.is_some() || !globals_init.is_empty() {
+        let ret = main.as_ref().map_or(Ty::Void, |m| m.ret.clone());
+        let mut fc = Fc::new(&mut cx, ret.clone());
+        fc.push_scope();
+        for g in globals_init {
+            let Item::Global { name, ty, init, pos } = g else { unreachable!() };
+            fc.pos = *pos;
+            let tmp = fc.alloc()?;
+            let t = fc.expr(init, tmp, Some(ty))?;
+            if !assignable(&t, ty) {
+                return Err(CompileError::new(init.pos, format!("global `{name}: {ty}` initialised with {t}")));
+            }
+            let gi = fc.cx.globals[name].0;
+            fc.emit(Instr::abx(Op::SetGlobal, tmp, gi));
+            fc.next = tmp as usize;
+        }
+        match &main {
+            Some(m) => {
+                let base = fc.alloc()?;
+                fc.emit(Instr::abx(Op::Call, base, m.idx as u16));
+                fc.emit(if ret == Ty::Void { Instr::abc(Op::RetNil, 0, 0, 0) } else { Instr::abc(Op::Ret, base, 0, 0) });
+            }
+            None => fc.emit(Instr::abc(Op::RetNil, 0, 0, 0)),
+        }
+        start = Some(functions.len() as u32);
+        functions.push(fc.finish("__start", 0)?);
+    }
+
+    Ok(Module {
+        consts: cx.consts,
+        imports: cx.imports,
+        functions,
+        exports,
+        globals: cx.globals.len() as u16,
+        start,
+    })
+}
