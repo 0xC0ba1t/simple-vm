@@ -1,0 +1,38 @@
+// Binary search tree built from structs; recursion + nil checks.
+struct Node { key: int, left: Node, right: Node }
+
+fn insert(root: Node, key: int) -> Node {
+    if root == nil {
+        return Node { key: key, left: nil, right: nil };
+    }
+    if key < root.key {
+        root.left = insert(root.left, key);
+    } else if key > root.key {
+        root.right = insert(root.right, key);
+    }
+    return root;
+}
+
+fn height(n: Node) -> int {
+    if n == nil { return 0; }
+    let l = height(n.left);
+    let r = height(n.right);
+    if l > r { return l + 1; }
+    return r + 1;
+}
+
+fn sum(n: Node) -> int {
+    if n == nil { return 0; }
+    return n.key + sum(n.left) + sum(n.right);
+}
+
+fn main() {
+    let root: Node = nil;
+    let x = 7;
+    for i in 0..500 {
+        x = (x * 31 + 17) % 1009;
+        root = insert(root, x);
+    }
+    println("height = " + to_str(height(root)));
+    println("sum = " + to_str(sum(root)));
+}
