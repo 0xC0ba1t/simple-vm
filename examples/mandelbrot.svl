@@ -1,0 +1,29 @@
+// ASCII Mandelbrot: float arithmetic, nested loops, string building.
+fn escape_time(cr: float, ci: float, limit: int) -> int {
+    let zr = 0.0;
+    let zi = 0.0;
+    let i = 0;
+    while i < limit {
+        let zr2 = zr * zr;
+        let zi2 = zi * zi;
+        if zr2 + zi2 > 4.0 { return i; }
+        zi = 2.0 * zr * zi + ci;
+        zr = zr2 - zi2 + cr;
+        i += 1;
+    }
+    return limit;
+}
+
+fn main() {
+    let palette = " .:-=+*#%@";
+    for y in 0..24 {
+        let line = "";
+        for x in 0..64 {
+            let cr = (x as float) / 64.0 * 3.5 - 2.5;
+            let ci = (y as float) / 24.0 * 2.0 - 1.0;
+            let t = escape_time(cr, ci, 50);
+            line = line + substr(palette, t * 9 / 50, 1);
+        }
+        println(line);
+    }
+}
