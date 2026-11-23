@@ -1,0 +1,24 @@
+// Globals, bytes (linear memory), short-circuit logic, break/continue.
+global counter: int = 0;
+global greeting: str = "hello";
+
+fn bump() -> int {
+    counter += 1;
+    return counter;
+}
+
+fn main() {
+    let buf = new_bytes(16);
+    for i in 0..len(buf) { buf[i] = i * 3; }
+    let total = 0;
+    for i in 0..len(buf) {
+        if i % 2 == 1 { continue; }
+        if i > 12 { break; }
+        total += buf[i];
+    }
+    // `bump()` must not run: && short-circuits
+    let skipped = false && bump() > 0;
+    bump();
+    bump();
+    println(greeting + " " + to_str(total) + " " + to_str(counter) + " " + to_str(skipped));
+}
