@@ -5,3 +5,6 @@ edition.workspace = true
 
 [dependencies]
 svm-bytecode = { path = "../svm-bytecode" }
+
+[dev-dependencies]
+svm-runtime = { path = "../svm-runtime" }
