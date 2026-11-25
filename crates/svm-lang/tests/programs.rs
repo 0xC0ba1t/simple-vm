@@ -88,3 +88,17 @@ fn main() {
     assert_eq!(run(src), "5\n9\n19\n-3\n-1\n5\n3.75\n-5.0\ntrue\ntrue\n");
 }
 
+#[test]
+fn float_comparisons_and_casts() {
+    let src = r#"
+fn main() {
+    let a = 1.5;
+    let b = 2.5;
+    println(to_str(a < b) + to_str(a <= b) + to_str(a > b) + to_str(a >= b) + to_str(a == b) + to_str(a != b));
+    println(to_str(7 as float / 2.0));
+    println(to_str(3.99 as int));
+}
+"#;
+    assert_eq!(run(src), "truetruefalsefalsefalsetrue\n3.5\n3\n");
+}
+
