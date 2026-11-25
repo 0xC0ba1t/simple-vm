@@ -23,3 +23,29 @@ fn run(src: &str) -> String {
     run_with(src, VmConfig::default()).unwrap_or_else(|e| panic!("{e}")).1
 }
 
+fn err_of(src: &str) -> String {
+    match compile(src) {
+        Ok(_) => panic!("expected a compile error for:\n{src}"),
+        Err(e) => e.msg,
+    }
+}
+
+#[test]
+fn fib_example() {
+    assert_eq!(run(example!("fib.svl")), "fib(25) = 75025\n");
+}
+
+#[test]
+fn sort_example() {
+    let out = run(example!("sort.svl"));
+    assert!(out.starts_with("sorted: true\n"), "{out}");
+    assert!(out.contains("min 0"), "{out}");
+}
+
+#[test]
+fn tree_example() {
+    let out = run(example!("tree.svl"));
+    assert!(out.starts_with("height = "), "{out}");
+    assert!(out.contains("sum = "), "{out}");
+}
+
