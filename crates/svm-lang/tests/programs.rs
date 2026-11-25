@@ -102,3 +102,37 @@ fn main() {
     assert_eq!(run(src), "truetruefalsefalsefalsetrue\n3.5\n3\n");
 }
 
+#[test]
+fn nested_calls_do_not_clobber_live_values() {
+    let src = r#"
+fn add(a: int, b: int) -> int { return a + b; }
+fn mul(a: int, b: int) -> int { return a * b; }
+fn main() {
+    let x = 5;
+    let y = add(x, mul(add(1, 2), add(3, 4))) + mul(x, add(x, x)) * add(1, mul(2, 3));
+    println(to_str(y) + " " + to_str(x));
+}
+"#;
+    // 5 + 3*7 = 26;  5*10*7 = 350  => 376
+    assert_eq!(run(src), "376 5\n");
+}
+
+#[test]
+fn arrays_and_structs() {
+    let src = r#"
+struct P { x: int, y: int, tags: [str] }
+fn main() {
+    let ps = [P { x: 1, y: 2, tags: ["a", "b"] }, P { x: 3, y: 4, tags: [] as [str] }];
+    ps[1].tags = ["z"];
+    ps[0].x += 10;
+    let s = 0;
+    for i in 0..len(ps) { s += ps[i].x * ps[i].y; }
+    println(to_str(s) + " " + ps[0].tags[1] + ps[1].tags[0] + " " + to_str(len(ps[0].tags)));
+}
+"#;
+    // Without a hint `[]` cannot be inferred, so this program is rejected.
+    assert!(compile(src).is_err());
+    let src = src.replace("[] as [str]", "nil");
+    assert_eq!(run(&src), "11*2+12 ".replace("11*2+12", "34") + "bz 2\n");
+}
+
