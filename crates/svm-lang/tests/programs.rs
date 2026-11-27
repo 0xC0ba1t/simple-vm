@@ -251,3 +251,25 @@ fn main() -> int { return triple(14); }
     assert!(e.to_string().contains("trap"));
 }
 
+#[test]
+fn deep_recursion_and_gc_inside_compiled_code() {
+    let src = r#"
+fn depth(n: int) -> int { if n == 0 { return 0; } return 1 + depth(n - 1); }
+fn churn(n: int) -> int {
+    let keep = [0; 10];
+    for i in 0..n {
+        let junk = [i; 100];
+        keep[i % 10] = junk[50];
+    }
+    return keep[3];
+}
+fn main() { println(to_str(depth(5000)) + " " + to_str(churn(100000))); }
+"#;
+    let cfg = VmConfig {
+        heap: HeapConfig { initial_threshold: 50_000, limit: 5_000_000 },
+        ..VmConfig::default()
+    };
+    let (_, out) = run_with(src, cfg).unwrap();
+    assert_eq!(out, "5000 99993\n");
+}
+
