@@ -214,3 +214,40 @@ fn main() {
     assert_eq!(run(src), "2\n11\n");
 }
 
+#[test]
+fn strings() {
+    let src = r#"
+fn main() {
+    let s = "ab" + "cd";
+    println(s + to_str(len(s)));
+    println(to_str(s == "abcd") + " " + to_str(s != "abcd") + " " + to_str(str_at(s, 1)));
+    println(substr(s, 1, 2));
+    let e: str = nil;
+    println(to_str(e == nil));
+}
+"#;
+    assert_eq!(run(src), "abcd4\ntrue false 98\nbc\ntrue\n");
+}
+
+#[test]
+fn extern_functions_and_runtime_traps() {
+    let src = r#"
+extern "math" fn triple(x: int) -> int;
+fn main() -> int { return triple(14); }
+"#;
+    let mut reg = HostRegistry::new();
+    reg.register("math", "triple", 1, |_, a| match a[0] {
+        Value::Int(i) => Ok(Value::Int(i * 3)),
+        _ => Err(Trap::Host("int".into())),
+    });
+    let mut rt = Runtime::from_module(compile(src).unwrap(), &reg, VmConfig::default()).unwrap();
+    assert_eq!(rt.run_start().unwrap(), Some(Value::Int(42)));
+
+    let Err(e) = run_with("fn main() { let a = [1]; println(to_str(a[5])); }", VmConfig::default()) else { panic!() };
+    assert!(e.to_string().contains("out of bounds"));
+    let Err(e) = run_with("fn main() { let z = 0; println(to_str(1 / z)); }", VmConfig::default()) else { panic!() };
+    assert!(e.to_string().contains("divide by zero"));
+    let Err(e) = run_with("struct N { v: int } fn main() { let n: N = nil; println(to_str(n.v)); }", VmConfig::default()) else { panic!() };
+    assert!(e.to_string().contains("trap"));
+}
+
