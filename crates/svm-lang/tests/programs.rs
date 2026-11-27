@@ -136,3 +136,36 @@ fn main() {
     assert_eq!(run(&src), "11*2+12 ".replace("11*2+12", "34") + "bz 2\n");
 }
 
+#[test]
+fn array_repeat_and_swap_through_temporaries() {
+    let src = r#"
+fn main() {
+    let a = [1, 2, 3];
+    a = [a[2], a[1], a[0]];
+    let grid = [[0; 3]; 2];
+    grid[1][2] = 9;
+    println(to_str(a[0]) + to_str(a[2]) + " " + to_str(grid[1][2]) + to_str(grid[0][2]));
+}
+"#;
+    // note: [[0;3];2] shares the same inner array, so both rows alias
+    assert_eq!(run(src), "31 99\n");
+}
+
+#[test]
+fn logical_operators_short_circuit() {
+    let src = r#"
+global hits: int = 0;
+fn t() -> bool { hits += 1; return true; }
+fn f() -> bool { hits += 1; return false; }
+fn main() {
+    let a = f() && t();
+    let b = t() || f();
+    let c = f() || t();
+    if t() && !f() { hits += 100; }
+    println(to_str(hits));
+}
+"#;
+    // f, t, f+t, t+f(!f evaluates f) => 1 + 1 + 2 + 2 = 6, +100
+    assert_eq!(run(src), "106\n");
+}
+
