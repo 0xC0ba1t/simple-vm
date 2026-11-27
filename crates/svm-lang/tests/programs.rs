@@ -198,3 +198,19 @@ fn main() {
     assert_eq!(run(src), "112 5\n");
 }
 
+#[test]
+fn shadowing_and_scopes() {
+    let src = r#"
+fn main() {
+    let x = 1;
+    {
+        let x = x + 1;
+        println(to_str(x));
+    }
+    let x = x + 10;
+    println(to_str(x));
+}
+"#;
+    assert_eq!(run(src), "2\n11\n");
+}
+
