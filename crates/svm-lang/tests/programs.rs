@@ -169,3 +169,32 @@ fn main() {
     assert_eq!(run(src), "106\n");
 }
 
+#[test]
+fn loops_break_continue_and_nested_scopes() {
+    let src = r#"
+fn main() {
+    let total = 0;
+    for i in 0..10 {
+        if i == 7 { break; }
+        for j in 0..10 {
+            if j > i { break; }
+            if (i + j) % 2 == 0 { continue; }
+            total += 1;
+        }
+    }
+    let n = 0;
+    while true {
+        n += 1;
+        if n >= 5 { break; }
+    }
+    {
+        let n = 100;
+        total += n;
+    }
+    println(to_str(total) + " " + to_str(n));
+}
+"#;
+    // pairs (i,j) j<=i<7 with odd sum: sum over i of floor((i+1)/2)... compute: 0,1,1,2,2,3,3 = 12
+    assert_eq!(run(src), "112 5\n");
+}
+
