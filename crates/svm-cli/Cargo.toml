@@ -1,0 +1,16 @@
+[package]
+name = "svm-cli"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "svm"
+path = "src/main.rs"
+
+[dependencies]
+svm-bytecode = { path = "../svm-bytecode" }
+svm-memory = { path = "../svm-memory" }
+svm-core = { path = "../svm-core" }
+svm-runtime = { path = "../svm-runtime" }
+svm-asm = { path = "../svm-asm" }
+svm-lang = { path = "../svm-lang" }
