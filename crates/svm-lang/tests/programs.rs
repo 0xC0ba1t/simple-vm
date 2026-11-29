@@ -299,3 +299,30 @@ fn type_errors_are_reported() {
     assert!(err_of("fn main() { let s = \"x\"; let c = s[0]; }").contains("str_at"));
 }
 
+#[test]
+fn compile_errors_render_with_a_caret() {
+    let src = "fn main() {\n    let x: int = true;\n}\n";
+    let e = compile(src).unwrap_err();
+    let r = e.render("a.svl", src);
+    assert!(r.contains("a.svl:2:"), "{r}");
+    assert!(r.contains("let x: int = true;"), "{r}");
+    assert!(r.contains('^'));
+}
+
+#[test]
+fn emitted_code_passes_the_verifier_and_roundtrips() {
+    let m = compile(example!("sort.svl")).unwrap();
+    svm_bytecode::verify(&m).unwrap();
+    assert_eq!(svm_bytecode::Module::decode(&m.encode()).unwrap(), m);
+}
+
+#[test]
+fn register_pressure_is_reported_not_crashed() {
+    // 300 live variables need more than 256 registers
+    let mut s = String::from("fn main() {\n");
+    for i in 0..300 {
+        s.push_str(&format!("let v{i} = {i};\n"));
+    }
+    s.push_str("}\n");
+    assert!(err_of(&s).contains("registers"));
+}
