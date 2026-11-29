@@ -40,3 +40,77 @@ fn load_module(path: &str) -> Result<Module, String> {
     }
 }
 
+fn run(args: &[String]) -> Result<(), String> {
+    let mut file = None;
+    let mut entry = None;
+    let mut cfg = VmConfig::default();
+    let mut stats = false;
+    let mut rest: Vec<String> = Vec::new();
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        let mut num = |name: &str| -> Result<u64, String> {
+            it.next().and_then(|v| v.parse().ok()).ok_or(format!("{name} needs a number"))
+        };
+        match a.as_str() {
+            "--entry" => entry = Some(it.next().ok_or("--entry needs a name")?.clone()),
+            "--fuel" => cfg.fuel = Some(num("--fuel")?),
+            "--heap-limit" => {
+                let limit = num("--heap-limit")? as usize;
+                cfg.heap = HeapConfig { initial_threshold: (limit / 4).clamp(4096, 1 << 20), limit };
+            }
+            "--max-frames" => cfg.max_frames = num("--max-frames")? as usize,
+            "--stats" => stats = true,
+            _ if file.is_none() => file = Some(a.clone()),
+            _ => rest.push(a.clone()),
+        }
+    }
+    let file = file.ok_or("run: missing input file")?;
+    let module = load_module(&file)?;
+
+    let mut reg = HostRegistry::new();
+    install_stdlib(&mut reg, Rc::new(RefCell::new(std::io::stdout())));
+    let mut rt = Runtime::from_module(module, &reg, cfg).map_err(|e| e.to_string())?;
+
+    let t0 = std::time::Instant::now();
+    let result = match entry {
+        Some(name) => {
+            let mut vals = Vec::new();
+            for a in &rest {
+                vals.push(if let Ok(i) = a.parse::<i64>() {
+                    Value::Int(i)
+                } else if let Ok(f) = a.parse::<f64>() {
+                    Value::Float(f)
+                } else {
+                    Value::Ref(rt.vm_mut().heap_mut().alloc_str(a.clone()).map_err(|e| e.to_string())?)
+                });
+            }
+            Some(rt.call(&name, &vals).map_err(|e| e.to_string())?)
+        }
+        None if rt.vm().module().start.is_some() => rt.run_start().map_err(|e| e.to_string())?,
+        None if rt.has_export("main") => Some(rt.call("main", &[]).map_err(|e| e.to_string())?),
+        None => return Err("no entry point: module has no start function and no export `main` (use --entry)".into()),
+    };
+    let elapsed = t0.elapsed();
+    let _ = std::io::stdout().flush();
+    if let Some(v) = result {
+        if v != Value::Nil {
+            println!("=> {}", format_value(rt.vm().heap(), v));
+        }
+    }
+    if stats {
+        let h = rt.vm().heap().stats();
+        let s = rt.vm().stats();
+        eprintln!(
+            "[stats] {} instructions in {:.1?} ({:.1} M instr/s), {} allocations, {} collections, {} bytes freed, {} live bytes",
+            s.instructions,
+            elapsed,
+            s.instructions as f64 / elapsed.as_secs_f64().max(1e-9) / 1e6,
+            h.total_allocations,
+            h.collections,
+            h.bytes_freed,
+            rt.vm().heap().used_bytes()
+        );
+    }
+    Ok(())
+}
+
