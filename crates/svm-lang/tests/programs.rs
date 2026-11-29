@@ -273,3 +273,29 @@ fn main() { println(to_str(depth(5000)) + " " + to_str(churn(100000))); }
     assert_eq!(out, "5000 99993\n");
 }
 
+#[test]
+fn type_errors_are_reported() {
+    assert!(err_of("fn main() { let x: int = \"a\"; }").contains("cannot initialise"));
+    assert!(err_of("fn main() { let x = 1 + 2.0; }").contains("operator"));
+    assert!(err_of("fn main() { if 1 { } }").contains("condition must be bool"));
+    assert!(err_of("fn f() -> int { } fn main() {}").contains("does not return"));
+    assert!(err_of("fn f(a: int) {} fn main() { f(); }").contains("takes 1"));
+    assert!(err_of("fn f(a: int) {} fn main() { f(\"s\"); }").contains("passed where int"));
+    assert!(err_of("fn main() { let x = y; }").contains("undefined variable"));
+    assert!(err_of("fn main() { g(); }").contains("undefined function"));
+    assert!(err_of("fn main() { break; }").contains("outside of a loop"));
+    assert!(err_of("fn main() { let a = 1; a[0] = 2; }").contains("cannot index"));
+    assert!(err_of("struct P { x: int } fn main() { let p = P { }; }").contains("missing field"));
+    assert!(err_of("struct P { x: int } fn main() { let p = P { x: 1 }; p.z = 1; }").contains("no field"));
+    assert!(err_of("fn main() { let x = nil; }").contains("annotation"));
+    assert!(err_of("fn main() { let a = []; }").contains("empty array"));
+    assert!(err_of("fn main(x: int) {}").contains("no parameters"));
+    assert!(err_of("fn f() {} fn f() {}").contains("twice"));
+    assert!(err_of("fn len() {}").contains("built-in"));
+    assert!(err_of("fn f() { return 1; }").contains("cannot return"));
+    assert!(err_of("fn f() -> int { return; }").contains("must return"));
+    assert!(err_of("fn f(a: Missing) {}").contains("unknown type"));
+    assert!(err_of("fn f(a: any) {}").contains("extern"));
+    assert!(err_of("fn main() { let s = \"x\"; let c = s[0]; }").contains("str_at"));
+}
+
