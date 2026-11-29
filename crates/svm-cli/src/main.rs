@@ -26,3 +26,17 @@ RUN OPTIONS:
 
 Trailing args are passed to the entry function (integers, floats, or strings).";
 
+fn load_module(path: &str) -> Result<Module, String> {
+    let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+    if bytes.starts_with(&MAGIC) {
+        Module::decode(&bytes).map_err(|e| format!("{path}: {e}"))
+    } else {
+        let src = String::from_utf8(bytes).map_err(|_| format!("{path}: neither a module nor UTF-8 text"))?;
+        if path.ends_with(".svl") {
+            svm_lang::compile(&src).map_err(|e| e.render(path, &src))
+        } else {
+            svm_asm::assemble(&src).map_err(|e| format!("{path}: {e}"))
+        }
+    }
+}
+
