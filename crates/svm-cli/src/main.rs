@@ -114,3 +114,45 @@ fn run(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+fn real_main() -> Result<(), String> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
+        Some("run") => run(&args[1..]),
+        Some(cmd @ ("asm" | "build")) => {
+            let input = args.get(1).ok_or(format!("{cmd}: missing input file"))?;
+            let out = match args.get(2).map(String::as_str) {
+                Some("-o") => args.get(3).ok_or("-o needs a path")?.clone(),
+                None => std::path::Path::new(input).with_extension("svm").to_string_lossy().into_owned(),
+                Some(x) => return Err(format!("{cmd}: unexpected argument `{x}`")),
+            };
+            let m = load_module(input)?;
+            svm_bytecode::verify(&m).map_err(|e| e.to_string())?;
+            let bytes = m.encode();
+            std::fs::write(&out, &bytes).map_err(|e| format!("{out}: {e}"))?;
+            eprintln!("wrote {out} ({} bytes, {} functions)", bytes.len(), m.functions.len());
+            Ok(())
+        }
+        Some("dis") => {
+            print!("{}", svm_asm::disassemble(&load_module(args.get(1).ok_or("dis: missing input file")?)?));
+            Ok(())
+        }
+        Some("check") => {
+            let m = load_module(args.get(1).ok_or("check: missing input file")?)?;
+            svm_bytecode::verify(&m).map_err(|e| e.to_string())?;
+            println!(
+                "ok: {} functions, {} imports, {} constants, {} globals",
+                m.functions.len(),
+                m.imports.len(),
+                m.consts.len(),
+                m.globals
+            );
+            Ok(())
+        }
+        Some("-h") | Some("--help") | Some("help") | None => {
+            println!("{USAGE}");
+            Ok(())
+        }
+        Some(c) => Err(format!("unknown command `{c}`\n\n{USAGE}")),
+    }
+}
+
