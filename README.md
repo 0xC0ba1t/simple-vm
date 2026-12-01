@@ -14,3 +14,19 @@ target/release/svm dis sieve.svm
 cargo test --workspace
 ```
 
+## Components
+
+```
+svm-bytecode   ISA, 32-bit instruction encoding, module binary format, verifier
+svm-memory     Value type, managed heap, mark & sweep GC, memory limits
+svm-core       interpreter loop, call frames, traps, fuel, GC safe points
+svm-runtime    loader + linker, host-function registry, `env` stdlib, embedding API
+svm-asm        text assembler / disassembler
+svm-lang       Svl: a statically typed language compiling to this ISA
+svm-cli        `svm` binary: run / build / asm / dis / check
+```
+
+Dependency direction: `bytecode` and `memory` are leaves; `core` depends on both;
+`runtime` on `core`; `asm` and `lang` only on `bytecode`; `cli` on everything.
+The VM never touches the filesystem or knows what host functions exist.
+
