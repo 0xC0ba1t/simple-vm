@@ -72,3 +72,11 @@ constants, imports, functions, exports, globals, start. Unknown sections are
 skipped. Decoding is bounds-checked everywhere (truncated or hostile input
 returns an error, never panics or over-allocates).
 
+## Verifier
+
+Run before any code executes (`Vm::new` always verifies). It guarantees that
+every register operand is inside its frame, every constant, function, import
+and global index is valid, every call window fits in the caller's frame, every
+jump lands inside its function, no function can fall off its end, and exports
+and the start function are well formed. Type safety is dynamic.
+
