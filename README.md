@@ -49,3 +49,19 @@ The VM never touches the filesystem or knows what host functions exist.
 * **Fuel** (`VmConfig::fuel`) bounds executed instructions per call, which
   makes untrusted code safe to run.
 
+## Memory model
+
+* Registers, globals and constants hold `Value`s. Aggregates live on the heap
+  and are addressed by `Handle` indices, never raw pointers: strings,
+  arrays, fixed-size records, and zero-initialised byte buffers (the VM's
+  linear memory).
+* **GC:** stop-the-world mark & sweep. The heap never collects by itself.
+  The VM collects at safe points (allocating instructions and host calls)
+  when usage crosses a threshold that adapts to the live set (2x live
+  bytes, with a floor). Roots are the live register window, globals and
+  constants. Frames nil their non-parameter registers on entry, so stale
+  values can never dangle.
+* **Limits:** a hard heap byte limit (`HeapConfig::limit`), a call-depth limit
+  and a stack-size limit. Allocation sizes are checked *before* allocating, so
+  `newarray` with a huge length fails cleanly.
+
