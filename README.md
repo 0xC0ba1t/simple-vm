@@ -65,3 +65,10 @@ The VM never touches the filesystem or knows what host functions exist.
   and a stack-size limit. Allocation sizes are checked *before* allocating, so
   `newarray` with a huge length fails cleanly.
 
+## Module format
+
+`"SVM\0"`, `u16` version, then `{id:u8, len:u32, payload}` sections:
+constants, imports, functions, exports, globals, start. Unknown sections are
+skipped. Decoding is bounds-checked everywhere (truncated or hostile input
+returns an error, never panics or over-allocates).
+
