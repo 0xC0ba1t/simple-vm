@@ -30,3 +30,22 @@ Dependency direction: `bytecode` and `memory` are leaves; `core` depends on both
 `runtime` on `core`; `asm` and `lang` only on `bytecode`; `cli` on everything.
 The VM never touches the filesystem or knows what host functions exist.
 
+## Execution model
+
+* **Register machine.** Each function declares `nregs` (1–256). Parameters
+  are `r0..nparams`. Fixed-width 32-bit instructions: `op:8 a:8 b:8 c:8`, or
+  `op:8 a:8 bx:16` (`sbx` is the signed reading of `bx`; jumps are relative
+  to the next instruction).
+* **Overlapping register windows** (as in Lua). `call ra, f` makes the callee's
+  `r0` the caller's `ra`, so arguments are passed without copying and the
+  return value lands in `ra`. Registers *below* `ra` survive the call; those
+  at or above it are clobbered. `calli ra, n` takes a function reference in
+  `ra` and `n` arguments in `ra+1..`.
+* **Values** are 16 bytes: `Nil | Int(i64) | Float(f64) | Ref(handle) | Func(index)`.
+  Typing is dynamic; type errors are traps. `nil` and `Int(0)` are falsy.
+* **Traps** (divide by zero, bad type, out of bounds, stack overflow, out of
+  memory, fuel exhaustion, host errors) stop execution and return a
+  `VmError` with a backtrace. They never panic or corrupt the host.
+* **Fuel** (`VmConfig::fuel`) bounds executed instructions per call, which
+  makes untrusted code safe to run.
+
