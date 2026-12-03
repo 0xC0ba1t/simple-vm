@@ -137,3 +137,51 @@ assembler builds the constant pool. `loadi` takes a 16-bit signed immediate.
 Integer arithmetic wraps. `div`/`rem` trap on zero. Shift counts are masked to
 6 bits.
 
+## The Svl language
+
+`svm-lang` is a small statically typed language (lexer, parser, type checker and a
+register-allocating code generator in one pass) that compiles to this ISA.
+
+```
+struct Node { key: int, left: Node, right: Node }
+
+fn insert(root: Node, key: int) -> Node {
+    if root == nil { return Node { key: key, left: nil, right: nil }; }
+    if key < root.key { root.left = insert(root.left, key); }
+    else if key > root.key { root.right = insert(root.right, key); }
+    return root;
+}
+
+global seen: int = 0;
+
+fn main() {
+    let root: Node = nil;
+    for i in 0..100 { root = insert(root, (i * 37) % 101); seen += 1; }
+    println("inserted " + to_str(seen));
+}
+```
+
+* **Types:** `int`, `float`, `bool`, `str`, `bytes`, `[T]` arrays, structs. No implicit
+  conversions (`x as float`, `y as int`). `nil` is assignable to any reference type.
+* **Statements:** `let`, assignment (`=`, `+=` ...), `if / else if / else`, `while`,
+  `for i in a..b`, `break`, `continue`, `return`.
+* **Expressions:** arithmetic, comparison, `&& ||` (short-circuit), `+` on strings,
+  array literals `[1, 2]` and `[value; n]` (the repeated element is shared, so
+  `[[0; 3]; 2]` aliases its rows), struct literals, indexing, field access, casts.
+* **Items:** `fn`, `pub fn` (exported), `struct`, `global name: T = init;` and
+  `extern "module" fn name(args) -> ret;` for host functions.
+* **Built-ins:** `len`, `new_bytes`, plus the `env` host functions `print`, `println`,
+  `to_str` (accept any value; bools print as `true`/`false`), `str_at`, `substr`,
+  `sqrt`, `sin`, `cos`, `pow`, `clock_ms`.
+* **Entry:** the compiler generates a `__start` that initialises globals and calls
+  `main`. Compile errors point at the source with a caret.
+* Calls pass arguments in fresh consecutive registers at the top of the frame,
+  which is exactly the VM's overlapping-window calling convention, so there is no
+  argument copying; locals live in fixed registers.
+
+```
+svm run examples/fib.svl
+svm build examples/sort.svl -o sort.svm
+svm dis examples/fib.svl        # see the bytecode the compiler produced
+```
+
