@@ -80,3 +80,22 @@ and global index is valid, every call window fits in the caller's frame, every
 jump lands inside its function, no function can fall off its end, and exports
 and the start function are well formed. Type safety is dynamic.
 
+## Host interface
+
+Imports are `(module, name, nparams)` triples. `HostRegistry` maps them to Rust
+closures `Fn(&mut Heap, &[Value]) -> Result<Value, Trap>`. Linking fails with
+a clear error on a missing import or an arity mismatch. `install_stdlib`
+provides the `env` module: `print`, `println`, `to_str`, `str_byte_at`,
+`substr`, `sqrt`, `sin`, `cos`, `pow`, `clock_ms`.
+
+```rust
+let mut reg = HostRegistry::new();
+install_stdlib(&mut reg, Rc::new(RefCell::new(std::io::stdout())));
+reg.register("my", "double", 1, |_, a| match a[0] {
+    Value::Int(i) => Ok(Value::Int(i * 2)),
+    _ => Err(Trap::Host("int expected".into())),
+});
+let mut rt = Runtime::load(&bytes, &reg, VmConfig::default())?;
+let v = rt.call("main", &[])?;
+```
+
