@@ -99,3 +99,21 @@ let mut rt = Runtime::load(&bytes, &reg, VmConfig::default())?;
 let v = rt.call("main", &[])?;
 ```
 
+## Assembly syntax
+
+```
+.import println env.println 1     ; alias  module.name  nparams
+.global counter
+.func fib 1 4 export              ; name nparams nregs [export]
+    loadi r1, 2
+    lt    r2, r0, r1
+    jf    r2, recurse             ; function-local labels
+    ret   r0
+recurse: ...
+.end
+.start main
+```
+
+`loadk` takes an inline literal (`42`, `0x2a`, `-1`, `2.5`, `"text\n"`); the
+assembler builds the constant pool. `loadi` takes a 16-bit signed immediate.
+
