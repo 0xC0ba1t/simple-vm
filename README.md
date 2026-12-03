@@ -117,3 +117,23 @@ recurse: ...
 `loadk` takes an inline literal (`42`, `0x2a`, `-1`, `2.5`, `"text\n"`); the
 assembler builds the constant pool. `loadi` takes a 16-bit signed immediate.
 
+## Instruction set
+
+| group | instructions |
+|---|---|
+| misc | `nop` `halt` `unreachable` |
+| moves | `move ra,rb` · `loadk ra,lit` · `loadi ra,imm16` · `loadnil ra` |
+| int | `add sub mul div rem and or xor shl shr` (`ra,rb,rc`) · `neg not bnot` (`ra,rb`) |
+| float | `fadd fsub fmul fdiv` · `fneg` · `i2f` · `f2i` |
+| compare | `eq ne lt le gt ge` · `feq flt fle` · `isnil` (result is `Int` 0/1) |
+| jumps | `jmp L` · `jt ra,L` · `jf ra,L` |
+| calls | `call ra,func` · `callh ra,import` · `calli ra,nargs` · `ret ra` · `retnil` · `funcref ra,func` |
+| globals | `getglobal ra,g` · `setglobal ra,g` |
+| arrays | `newarray ra,rlen` · `arrget ra,rarr,ridx` · `arrset rarr,ridx,rval` · `len ra,rb` |
+| records | `newobj ra,nfields` · `getfield ra,robj,idx` · `setfield robj,rval,idx` |
+| bytes | `newbytes ra,rlen` · `byteget ra,rbuf,ridx` · `byteset rbuf,ridx,rval` |
+| strings | `concat ra,rb,rc` |
+
+Integer arithmetic wraps. `div`/`rem` trap on zero. Shift counts are masked to
+6 bits.
+
