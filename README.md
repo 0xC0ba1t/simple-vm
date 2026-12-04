@@ -185,3 +185,9 @@ svm build examples/sort.svl -o sort.svm
 svm dis examples/fib.svl        # see the bytecode the compiler produced
 ```
 
+## Examples
+
+`examples/` has assembly programs (`fib`, `sieve`, `strings`, `linked_list`, `funcref`,
+`gc_stress`; try `svm run examples/gc_stress.svmasm --heap-limit 4000000 --stats`)
+and Svl programs (`fib.svl`, `sort.svl`, `tree.svl`, `mandelbrot.svl`, `globals.svl`).
+
