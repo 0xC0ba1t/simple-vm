@@ -191,3 +191,12 @@ svm dis examples/fib.svl        # see the bytecode the compiler produced
 `gc_stress`; try `svm run examples/gc_stress.svmasm --heap-limit 4000000 --stats`)
 and Svl programs (`fib.svl`, `sort.svl`, `tree.svl`, `mandelbrot.svl`, `globals.svl`).
 
+## Known limits / ideas for next steps
+
+* Svl has no first-class functions, generics, modules or multiple return values yet,
+  and no type inference across function boundaries (signatures are explicit).
+* Single-threaded, non-incremental GC; no generations.
+* One return value per function; no tail calls; no exceptions beyond traps.
+* The verifier is structural, not a typed verifier like the JVM's or WASM's.
+* Possible next steps: threaded dispatch / superinstructions, a typed
+  verifier, an incremental GC, closures and methods in Svl.
